@@ -1,0 +1,6 @@
+{
+  "name": "Aurelian Archive — 3D Marble Sanctuary",
+  "description": "Interactive semi-realistic 3D Three.js architectural model of a classical white marble archive sanctuary with procedural marble veining, fluted colonnades, ribbed dome, reflecting pools, and exploded section inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

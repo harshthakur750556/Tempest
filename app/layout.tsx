@@ -25,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
         className="m-0 p-0 overflow-hidden bg-[#d9dfe6] text-stone-900 antialiased selection:bg-stone-800 selection:text-stone-100"

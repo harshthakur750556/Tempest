@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import {
   CAMERA_PRESETS,
@@ -7,8 +8,17 @@ import {
   type LightingPresetId,
   type MarbleFinishId,
 } from '@/lib/architectureConfig';
-import SanctuaryCanvas from './SanctuaryCanvas';
 import ControlDock from './ControlDock';
+
+const SanctuaryCanvas = dynamic(() => import('./SanctuaryCanvas'), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="w-full h-full bg-[#cad9e8]"
+      aria-label="Loading 3D white marble sanctuary viewport"
+    />
+  ),
+});
 
 export default function SanctuaryStudio() {
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('establishing');

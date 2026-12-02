@@ -1,11 +1,11 @@
 export type CameraPresetId =
   | 'establishing'
+  | 'torii'
   | 'portico'
   | 'dome'
-  | 'interior'
-  | 'aerial';
+  | 'interior';
 
-export type LightingPresetId = 'morning' | 'golden' | 'twilight';
+export type LightingPresetId = 'eclipse' | 'golden' | 'dawn';
 
 export type MarbleFinishId = 'carrara' | 'calacatta' | 'alabaster';
 
@@ -43,10 +43,16 @@ export interface LightingPreset {
   hemiIntensity: number;
   rimColorHex: string;
   rimIntensity: number;
+  cosmicPurpleRimHex: string;
+  cosmicPurpleRimIntensity: number;
   interiorGlowHex: string;
   interiorGlowIntensity: number;
   windowEmissiveIntensity: number;
+  blackHoleIntensity: number;
+  starOpacity: number;
   exposure: number;
+  bloomStrength: number;
+  bloomThreshold: number;
   isDarkTheme: boolean;
 }
 
@@ -59,6 +65,7 @@ export interface MarbleFinishSpec {
   veinPrimaryHex: string;
   veinSecondaryHex: string;
   warmAccentHex: string;
+  goldFiligreeHex: string;
   roughnessBase: number;
   roughnessVeinDelta: number;
   bumpScale: number;
@@ -87,15 +94,17 @@ export interface ExplodeOffsets {
 }
 
 /**
- * Core architectural dimensions (in meters) for the Aurelian Archive Sanctuary.
- * Designed around harmonic classical ratios (1 : 1.414 : 2).
+ * Core architectural and cosmic dimensions (in meters) for the Aurelian Archive Sanctuary.
+ * Designed around harmonic classical ratios (1 : 1.414 : 2) atop a floating cosmic island.
  */
 export const SANCTUARY_DIMS = {
-  plazaRadius: 46,
+  plazaRadius: 42,
+  islandRadius: 48,
+  islandDepth: 46,
   stylobateWidth: 28,
   stylobateDepth: 23,
-  stylobateHeight: 1.8,
-  stepCount: 6,
+  stylobateHeight: 2.0,
+  stepCount: 7,
   porticoColumnHeight: 7.4,
   porticoColumnRadius: 0.44,
   wingColumnHeight: 6.4,
@@ -107,6 +116,10 @@ export const SANCTUARY_DIMS = {
   domeRadius: 5.75,
   domeHeight: 4.9,
   lanternHeight: 2.8,
+  mainToriiZ: 29.0,
+  // Colossal Gargantua-style singularity curving behind and beneath the floating island
+  blackHolePosition: { x: 4.0, y: 12.0, z: -152.0 },
+  blackHoleEventHorizonRadius: 38.0,
 } as const;
 
 export const CAMERA_PRESETS: readonly CameraPreset[] = [
@@ -114,169 +127,194 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     id: 'establishing',
     label: 'Establishing',
     shortcut: '1',
-    description: 'Heroic three-quarter elevation across the reflecting courtyard',
-    position: { x: 29.5, y: 15.2, z: 37.5 },
-    target: { x: 0, y: 8.8, z: 0 },
-    fov: 39,
+    description:
+      'Grand cosmic vista across the floating island cliff underside, imperial Torii courtyard, sakura & wisteria, reflection ponds, white-gold sanctuary, and colossal singularity',
+    position: { x: 35.0, y: 15.5, z: 68.0 },
+    target: { x: 0, y: 3.5, z: 4.0 },
+    fov: 46,
+  },
+  {
+    id: 'torii',
+    label: 'Torii Court',
+    shortcut: '2',
+    description:
+      'Cinematic 3/4 approach framing the imperial Myōjin Torii gate, arched stone-and-gold footbridge, reflection ponds with lotuses & koi, and hanging wisteria pergolas',
+    position: { x: 11.2, y: 6.4, z: 39.8 },
+    target: { x: -0.6, y: 2.8, z: 16.5 },
+    fov: 46,
   },
   {
     id: 'portico',
-    label: 'Portico',
-    shortcut: '2',
-    description: 'Low-angle study of fluted marble columns, pediment, and bronze doors',
-    position: { x: 9.2, y: 6.4, z: 25.8 },
-    target: { x: 0, y: 7.4, z: 7.2 },
-    fov: 40,
+    label: 'Gold Portico',
+    shortcut: '3',
+    description:
+      'Close-up study of the fluted Corinthian marble columns, gilded filigree, recessed glowing windows, and pond reflections',
+    position: { x: 9.6, y: 6.6, z: 23.6 },
+    target: { x: 0, y: 7.6, z: 6.8 },
+    fov: 38,
   },
   {
     id: 'dome',
-    label: 'Dome',
-    shortcut: '3',
-    description: 'Elevated close-up of the ribbed marble dome, tholobate drum, and lantern',
-    position: { x: -18.5, y: 21.0, z: 18.5 },
-    target: { x: 0, y: 14.8, z: 0 },
-    fov: 36,
+    label: 'Dome & Horizon',
+    shortcut: '4',
+    description:
+      'Dramatic cosmic horizon angle framing the floating island basalt cliffs, hanging roots, floating rock shards, waterfalls, ribbed marble dome, and purple-gold accretion disc',
+    position: { x: -45.0, y: 11.2, z: 54.0 },
+    target: { x: 0, y: 0.5, z: -4.0 },
+    fov: 46,
   },
   {
     id: 'interior',
     label: 'Sanctuary Core',
-    shortcut: '4',
-    description: 'Axonometric inspection angle ideal for exploded layer study',
-    position: { x: 23.0, y: 20.5, z: 27.5 },
-    target: { x: 0, y: 10.5, z: -0.5 },
-    fov: 40,
-  },
-  {
-    id: 'aerial',
-    label: 'Aerial Plan',
     shortcut: '5',
-    description: 'High bird-eye overview of axial symmetry, wings, and courtyard pools',
-    position: { x: 0.1, y: 42.0, z: 36.0 },
-    target: { x: 0, y: 3.5, z: 1.5 },
+    description: 'Axonometric inspection angle ideal for exploded architectural layer study',
+    position: { x: 22.5, y: 19.5, z: 27.5 },
+    target: { x: 0, y: 10.2, z: -0.5 },
     fov: 40,
   },
 ] as const;
 
 export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPreset> = {
-  morning: {
-    id: 'morning',
-    label: 'Morning',
-    skyTopHex: '#527aa6',
-    skyHorizonHex: '#cad9e8',
-    fogHex: '#ccd7e2',
-    fogNear: 56,
-    fogFar: 152,
-    sunColorHex: '#fff0d6',
-    sunIntensity: 1.75,
-    sunPosition: { x: 30, y: 32, z: 22 },
-    fillColorHex: '#9fc0e6',
-    fillIntensity: 0.42,
-    hemiSkyHex: '#b8d4f2',
-    hemiGroundHex: '#8d8173',
-    hemiIntensity: 0.58,
-    rimColorHex: '#f5e4c8',
-    rimIntensity: 0.45,
-    interiorGlowHex: '#ffca7a',
-    interiorGlowIntensity: 1.8,
-    windowEmissiveIntensity: 0.65,
-    exposure: 0.9,
-    isDarkTheme: false,
+  eclipse: {
+    id: 'eclipse',
+    label: 'Cosmic Eclipse',
+    skyTopHex: '#04030c',
+    skyHorizonHex: '#150c29',
+    fogHex: '#0c0819',
+    fogNear: 130,
+    fogFar: 380,
+    sunColorHex: '#ffe0b0',
+    sunIntensity: 1.02,
+    sunPosition: { x: 32, y: 26, z: 28 },
+    fillColorHex: '#8d7ae0',
+    fillIntensity: 0.22,
+    hemiSkyHex: '#7d69b8',
+    hemiGroundHex: '#1b1428',
+    hemiIntensity: 0.26,
+    rimColorHex: '#ffbe6b',
+    rimIntensity: 0.72,
+    cosmicPurpleRimHex: '#a35cff',
+    cosmicPurpleRimIntensity: 0.85,
+    interiorGlowHex: '#ff9624',
+    interiorGlowIntensity: 3.4,
+    windowEmissiveIntensity: 1.85,
+    blackHoleIntensity: 1.08,
+    starOpacity: 1.0,
+    exposure: 0.86,
+    bloomStrength: 0.24,
+    bloomThreshold: 1.28,
+    isDarkTheme: true,
   },
   golden: {
     id: 'golden',
-    label: 'Golden Hour',
-    skyTopHex: '#3e5c82',
-    skyHorizonHex: '#e3ac86',
-    fogHex: '#d8ae90',
-    fogNear: 52,
-    fogFar: 145,
-    sunColorHex: '#ffb96b',
-    sunIntensity: 2.1,
-    sunPosition: { x: 40, y: 13, z: 16 },
-    fillColorHex: '#7d9bc2',
-    fillIntensity: 0.38,
-    hemiSkyHex: '#e6be9c',
-    hemiGroundHex: '#635346',
-    hemiIntensity: 0.52,
-    rimColorHex: '#ffd79e',
-    rimIntensity: 0.65,
-    interiorGlowHex: '#ffb052',
-    interiorGlowIntensity: 2.9,
-    windowEmissiveIntensity: 1.15,
-    exposure: 0.88,
-    isDarkTheme: false,
-  },
-  twilight: {
-    id: 'twilight',
-    label: 'Twilight',
-    skyTopHex: '#0e1726',
-    skyHorizonHex: '#283b57',
-    fogHex: '#1f2f45',
-    fogNear: 48,
-    fogFar: 140,
-    sunColorHex: '#88a8db',
-    sunIntensity: 0.85,
-    sunPosition: { x: -24, y: 26, z: 22 },
-    fillColorHex: '#3f577a',
-    fillIntensity: 0.38,
-    hemiSkyHex: '#415c87',
-    hemiGroundHex: '#1d1b18',
-    hemiIntensity: 0.48,
-    rimColorHex: '#86a6d9',
-    rimIntensity: 0.42,
-    interiorGlowHex: '#ffad47',
-    interiorGlowIntensity: 5.5,
-    windowEmissiveIntensity: 2.4,
-    exposure: 0.96,
+    label: 'Golden Dusk',
+    skyTopHex: '#0a0717',
+    skyHorizonHex: '#2a1632',
+    fogHex: '#1c1026',
+    fogNear: 130,
+    fogFar: 380,
+    sunColorHex: '#ffc273',
+    sunIntensity: 1.18,
+    sunPosition: { x: 38, y: 17, z: 26 },
+    fillColorHex: '#9a7fd4',
+    fillIntensity: 0.22,
+    hemiSkyHex: '#b88ca8',
+    hemiGroundHex: '#291c28',
+    hemiIntensity: 0.28,
+    rimColorHex: '#ffd18c',
+    rimIntensity: 0.68,
+    cosmicPurpleRimHex: '#b668ff',
+    cosmicPurpleRimIntensity: 0.72,
+    interiorGlowHex: '#ff9424',
+    interiorGlowIntensity: 3.0,
+    windowEmissiveIntensity: 1.65,
+    blackHoleIntensity: 1.02,
+    starOpacity: 0.88,
+    exposure: 0.86,
+    bloomStrength: 0.22,
+    bloomThreshold: 1.28,
     isDarkTheme: true,
+  },
+  dawn: {
+    id: 'dawn',
+    label: 'Celestial Dawn',
+    skyTopHex: '#12152e',
+    skyHorizonHex: '#433863',
+    fogHex: '#2b2546',
+    fogNear: 135,
+    fogFar: 390,
+    sunColorHex: '#ffedd2',
+    sunIntensity: 1.12,
+    sunPosition: { x: 30, y: 34, z: 28 },
+    fillColorHex: '#a9b6ee',
+    fillIntensity: 0.26,
+    hemiSkyHex: '#b8c3f0',
+    hemiGroundHex: '#3c354a',
+    hemiIntensity: 0.34,
+    rimColorHex: '#ffe0a8',
+    rimIntensity: 0.58,
+    cosmicPurpleRimHex: '#9b72ff',
+    cosmicPurpleRimIntensity: 0.58,
+    interiorGlowHex: '#ffb347',
+    interiorGlowIntensity: 2.2,
+    windowEmissiveIntensity: 1.35,
+    blackHoleIntensity: 0.96,
+    starOpacity: 0.65,
+    exposure: 0.86,
+    bloomStrength: 0.2,
+    bloomThreshold: 1.32,
+    isDarkTheme: false,
   },
 };
 
 export const MARBLE_FINISHES: Record<MarbleFinishId, MarbleFinishSpec> = {
   carrara: {
     id: 'carrara',
-    label: 'Carrara',
-    swatchHex: '#f0ede6',
-    swatchVeinHex: '#78808c',
-    baseHex: '#f0ede6',
-    veinPrimaryHex: '#6f7782',
-    veinSecondaryHex: '#adb4be',
-    warmAccentHex: '#d9d2c5',
+    label: 'Pure Gold',
+    swatchHex: '#f6f3ee',
+    swatchVeinHex: '#d9ad4a',
+    baseHex: '#f2efe9',
+    veinPrimaryHex: '#a5abb8',
+    veinSecondaryHex: '#cfd4de',
+    warmAccentHex: '#e6e0d5',
+    goldFiligreeHex: '#e8b94c',
     roughnessBase: 0.34,
-    roughnessVeinDelta: 0.14,
-    bumpScale: 0.022,
+    roughnessVeinDelta: 0.12,
+    bumpScale: 0.032,
     clearcoat: 0.28,
     clearcoatRoughness: 0.24,
   },
   calacatta: {
     id: 'calacatta',
-    label: 'Calacatta',
-    swatchHex: '#f5f0e6',
-    swatchVeinHex: '#a8864f',
-    baseHex: '#f5f0e6',
-    veinPrimaryHex: '#7c6a52',
-    veinSecondaryHex: '#bfa06b',
-    warmAccentHex: '#e3d0b0',
-    roughnessBase: 0.28,
+    label: 'Imperial Gold',
+    swatchHex: '#f8f4ea',
+    swatchVeinHex: '#c79238',
+    baseHex: '#f4efe4',
+    veinPrimaryHex: '#9e8d73',
+    veinSecondaryHex: '#d4c3a4',
+    warmAccentHex: '#e9dcc4',
+    goldFiligreeHex: '#f0c04e',
+    roughnessBase: 0.3,
     roughnessVeinDelta: 0.12,
-    bumpScale: 0.02,
-    clearcoat: 0.36,
+    bumpScale: 0.034,
+    clearcoat: 0.34,
     clearcoatRoughness: 0.2,
   },
   alabaster: {
     id: 'alabaster',
-    label: 'Alabaster',
-    swatchHex: '#eef1f5',
-    swatchVeinHex: '#93a0b0',
-    baseHex: '#eef1f5',
-    veinPrimaryHex: '#8693a3',
-    veinSecondaryHex: '#c2cbd6',
-    warmAccentHex: '#dce2ea',
-    roughnessBase: 0.42,
-    roughnessVeinDelta: 0.1,
-    bumpScale: 0.016,
-    clearcoat: 0.16,
-    clearcoatRoughness: 0.34,
+    label: 'Rose Pearl',
+    swatchHex: '#f7f3f5',
+    swatchVeinHex: '#d9a48f',
+    baseHex: '#f3eef0',
+    veinPrimaryHex: '#aca2aa',
+    veinSecondaryHex: '#d8cfd5',
+    warmAccentHex: '#eadde1',
+    goldFiligreeHex: '#e4a77c',
+    roughnessBase: 0.36,
+    roughnessVeinDelta: 0.11,
+    bumpScale: 0.03,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.28,
   },
 };
 
@@ -367,12 +405,40 @@ export function buildColumnPlacements(): ColumnPlacement[] {
 }
 
 /**
+ * Deterministic floating island rim radius at polar angle theta (in radians).
+ * Creates an organic, craggy natural cliff outline around the circular marble courtyard.
+ */
+export function computeIslandRimRadius(theta: number, baseRadius = SANCTUARY_DIMS.islandRadius): number {
+  const n1 = Math.sin(theta * 3 + 0.5) * 2.4;
+  const n2 = Math.cos(theta * 5 - 0.8) * 1.65;
+  const n3 = Math.sin(theta * 9 + 1.3) * 0.95;
+  const n4 = Math.cos(theta * 13 + 0.2) * 0.45;
+  // Extend slightly toward +Z to give the imperial Torii entrance a generous promontory
+  const frontPromontory = Math.max(0, Math.sin(theta)) * 4.2;
+  return baseRadius + n1 + n2 + n3 + n4 + frontPromontory;
+}
+
+/**
+ * Deterministic cliff underside radius taper profile as a function of normalized depth v in [0, 1].
+ * v = 0 is the rocky cliff rim; v = 1 is the craggy spire tip deep in space.
+ */
+export function computeIslandUndersideTaper(v: number, theta: number): number {
+  const clamped = Math.max(0, Math.min(1, v));
+  // Layered basalt strata shelves + organic rocky taper
+  const baseTaper = Math.pow(1 - clamped, 0.78);
+  const strataLedge = Math.sin(clamped * Math.PI * 7.0) * 0.055 * (1 - clamped);
+  const angularCrag =
+    (Math.sin(theta * 7 + clamped * 5.2) * 0.08 + Math.cos(theta * 11 - clamped * 4.0) * 0.05) *
+    (1 - clamped * 0.7);
+  return Math.max(0.015, baseTaper + strataLedge + angularCrag);
+}
+
+/**
  * Computes deterministic vertical separation offsets (in meters) for the
  * architectural exploded-view mode. Clamps input to [0, 1].
  */
 export function computeExplodeOffsets(amount: number): ExplodeOffsets {
   const t = Math.max(0, Math.min(1, Number.isFinite(amount) ? amount : 0));
-  // Smooth ease-out curve for architectural poise
   const eased = t * t * (3 - 2 * t);
 
   return {

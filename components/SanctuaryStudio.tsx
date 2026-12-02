@@ -14,7 +14,7 @@ const SanctuaryCanvas = dynamic(() => import('./SanctuaryCanvas'), {
   ssr: false,
   loading: () => (
     <div
-      className="w-full h-full bg-[#cad9e8]"
+      className="w-full h-full bg-[#0b101d]"
       aria-label="Loading 3D white marble sanctuary viewport"
     />
   ),
@@ -23,7 +23,7 @@ const SanctuaryCanvas = dynamic(() => import('./SanctuaryCanvas'), {
 export default function SanctuaryStudio() {
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('establishing');
   const [cameraTransitionNonce, setCameraTransitionNonce] = useState(0);
-  const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('morning');
+  const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('eclipse');
   const [marbleFinish, setMarbleFinish] = useState<MarbleFinishId>('carrara');
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [showDraftingLines, setShowDraftingLines] = useState(false);
@@ -37,7 +37,7 @@ export default function SanctuaryStudio() {
   const handleReset = useCallback(() => {
     setCameraPreset('establishing');
     setCameraTransitionNonce((n) => n + 1);
-    setLightingPreset('morning');
+    setLightingPreset('eclipse');
     setMarbleFinish('carrara');
     setExplodeAmount(0);
     setShowDraftingLines(false);

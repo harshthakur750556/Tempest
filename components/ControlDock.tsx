@@ -33,7 +33,7 @@ export interface ControlDockProps {
   onReset: () => void;
 }
 
-const LIGHTING_LIST: LightingPresetId[] = ['morning', 'golden', 'twilight'];
+const LIGHTING_LIST: LightingPresetId[] = ['eclipse', 'golden', 'dawn'];
 const MARBLE_LIST: MarbleFinishId[] = ['carrara', 'calacatta', 'alabaster'];
 
 export default function ControlDock({
@@ -85,7 +85,7 @@ export default function ControlDock({
             Aurelian Archive
           </h1>
           <p className={`mt-1 text-xs leading-none whitespace-nowrap ${mutedText}`}>
-            White Marble Sanctuary <span aria-hidden="true">·</span> Classical Order
+            White &amp; Gold Sanctuary <span aria-hidden="true">·</span> Torii Courtyard
           </p>
         </div>
       </header>

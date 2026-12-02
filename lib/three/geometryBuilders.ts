@@ -110,6 +110,8 @@ export interface SharedColumnAssets {
   shaftGeo: THREE.BufferGeometry;
   baseGeo: THREE.LatheGeometry;
   capBellGeo: THREE.LatheGeometry;
+  acanthusLeafGeo: THREE.BufferGeometry;
+  voluteGeo: THREE.TorusGeometry;
   plinthGeo: THREE.BoxGeometry;
   abacusGeo: THREE.BoxGeometry;
   abacusCrownGeo: THREE.BoxGeometry;
@@ -123,7 +125,7 @@ export function createSharedColumnAssets(
 ): SharedColumnAssets {
   const plinthH = totalHeight * 0.055;
   const baseH = totalHeight * 0.065;
-  const capBellH = totalHeight * 0.085;
+  const capBellH = totalHeight * 0.095;
   const abacusH = totalHeight * 0.038;
   const shaftH = totalHeight - plinthH - baseH - capBellH - abacusH;
 
@@ -131,10 +133,17 @@ export function createSharedColumnAssets(
 
   const plinthGeo = new THREE.BoxGeometry(radius * 2.95, plinthH, radius * 2.95);
   const baseGeo = createAtticBaseGeometry(radius, baseH);
-  const shaftGeo = createFlutedShaftGeometry(radius, topRadius, shaftH, 16, 3, 8);
+  // Deeper 20-flute classical Corinthian shaft
+  const shaftGeo = createFlutedShaftGeometry(radius, topRadius, shaftH, 20, 3, 8);
   const capBellGeo = createCapitalBellGeometry(topRadius, capBellH);
-  const abacusGeo = new THREE.BoxGeometry(topRadius * 3.0, abacusH * 0.65, topRadius * 3.0);
-  const abacusCrownGeo = new THREE.BoxGeometry(topRadius * 3.22, abacusH * 0.35, topRadius * 3.22);
+  // Sculpted rounded outward-curling Corinthian acanthus leaf petal
+  const acanthusLeafGeo = new THREE.SphereGeometry(topRadius * 0.2, 8, 6);
+  acanthusLeafGeo.scale(0.85, 1.45, 0.34);
+  acanthusLeafGeo.translate(0, capBellH * 0.24, 0);
+  // Carved Corinthian corner volute spiral scroll
+  const voluteGeo = new THREE.TorusGeometry(topRadius * 0.22, topRadius * 0.065, 8, 16, Math.PI * 1.55);
+  const abacusGeo = new THREE.BoxGeometry(topRadius * 3.05, abacusH * 0.65, topRadius * 3.05);
+  const abacusCrownGeo = new THREE.BoxGeometry(topRadius * 3.26, abacusH * 0.35, topRadius * 3.26);
   const collarRingGeo = new THREE.TorusGeometry(topRadius * 1.04, topRadius * 0.065, 8, 24);
   collarRingGeo.rotateX(Math.PI / 2);
 
@@ -142,6 +151,8 @@ export function createSharedColumnAssets(
     shaftGeo,
     baseGeo,
     capBellGeo,
+    acanthusLeafGeo,
+    voluteGeo,
     plinthGeo,
     abacusGeo,
     abacusCrownGeo,
@@ -150,6 +161,8 @@ export function createSharedColumnAssets(
       shaftGeo.dispose();
       baseGeo.dispose();
       capBellGeo.dispose();
+      acanthusLeafGeo.dispose();
+      voluteGeo.dispose();
       plinthGeo.dispose();
       abacusGeo.dispose();
       abacusCrownGeo.dispose();
@@ -159,7 +172,8 @@ export function createSharedColumnAssets(
 }
 
 /**
- * Instantiates a 6-part sculpted marble column from shared geometries, pivoted at bottom-center (y = 0).
+ * Instantiates an ornate Corinthian fluted marble column with carved acanthus leaf crown,
+ * gilded corner volutes, and metallic gold astragal collars, pivoted at bottom-center (y = 0).
  */
 export function buildColumnInstance(
   assets: SharedColumnAssets,
@@ -169,11 +183,12 @@ export function buildColumnInstance(
   const group = new THREE.Group();
   const plinthH = totalHeight * 0.055;
   const baseH = totalHeight * 0.065;
-  const capBellH = totalHeight * 0.085;
+  const capBellH = totalHeight * 0.095;
   const abacusH = totalHeight * 0.038;
   const shaftH = totalHeight - plinthH - baseH - capBellH - abacusH;
+  const capStartY = plinthH + baseH + shaftH;
 
-  const plinth = new THREE.Mesh(assets.plinthGeo, materials.marblePrimary);
+  const plinth = new THREE.Mesh(assets.plinthGeo, materials.marbleVeinedDark);
   plinth.position.y = plinthH / 2;
   group.add(plinth);
 
@@ -181,24 +196,60 @@ export function buildColumnInstance(
   base.position.y = plinthH;
   group.add(base);
 
-  const shaft = new THREE.Mesh(assets.shaftGeo, materials.marbleTrim);
+  // Lower metallic gold astragal ring above Attic base
+  const lowerGoldRing = new THREE.Mesh(assets.collarRingGeo, materials.gildedBronze);
+  lowerGoldRing.scale.setScalar(1.16);
+  lowerGoldRing.position.y = plinthH + baseH + 0.04;
+  group.add(lowerGoldRing);
+
+  // Fluted Corinthian marble shaft engraved with ascending golden filigree vines
+  const shaft = new THREE.Mesh(assets.shaftGeo, materials.marbleFloralPillar);
   shaft.position.y = plinthH + baseH + shaftH / 2;
   group.add(shaft);
 
+  // Gilded astragal necking ring at base of Corinthian capital
   const collar = new THREE.Mesh(assets.collarRingGeo, materials.gildedBronze);
-  collar.position.y = plinthH + baseH + shaftH + 0.03;
+  collar.position.y = capStartY + 0.03;
   group.add(collar);
 
-  const capBell = new THREE.Mesh(assets.capBellGeo, materials.marbleTrim);
-  capBell.position.y = plinthH + baseH + shaftH;
+  const capBell = new THREE.Mesh(assets.capBellGeo, materials.marblePrimary);
+  capBell.position.y = capStartY;
   group.add(capBell);
 
+  // Two staggered rings of carved Corinthian acanthus leaves (gilded upper ring, marble lower ring)
+  const leafRadius = assets.collarRingGeo.parameters.radius;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const lowLeaf = new THREE.Mesh(assets.acanthusLeafGeo, materials.marbleTrim);
+    lowLeaf.position.set(Math.cos(a) * leafRadius * 1.05, capStartY + capBellH * 0.08, Math.sin(a) * leafRadius * 1.05);
+    lowLeaf.rotation.set(0, -a + Math.PI / 2, 0);
+    lowLeaf.rotateX(0.24);
+    group.add(lowLeaf);
+
+    const hiA = a + Math.PI / 8;
+    const hiLeaf = new THREE.Mesh(assets.acanthusLeafGeo, materials.gildedBronze);
+    hiLeaf.position.set(Math.cos(hiA) * leafRadius * 1.16, capStartY + capBellH * 0.36, Math.sin(hiA) * leafRadius * 1.16);
+    hiLeaf.rotation.set(0, -hiA + Math.PI / 2, 0);
+    hiLeaf.rotateX(0.32);
+    hiLeaf.scale.setScalar(0.88);
+    group.add(hiLeaf);
+  }
+
+  // 4 Metallic gold Corinthian corner volutes curling beneath the abacus corners
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const vol = new THREE.Mesh(assets.voluteGeo, materials.gildedBronze);
+    vol.position.set(Math.cos(a) * leafRadius * 1.38, capStartY + capBellH * 0.84, Math.sin(a) * leafRadius * 1.38);
+    vol.rotation.y = -a + Math.PI / 2;
+    group.add(vol);
+  }
+
   const abacus = new THREE.Mesh(assets.abacusGeo, materials.marblePrimary);
-  abacus.position.y = plinthH + baseH + shaftH + capBellH + abacusH * 0.325;
+  abacus.position.y = capStartY + capBellH + abacusH * 0.325;
   group.add(abacus);
 
-  const abacusCrown = new THREE.Mesh(assets.abacusCrownGeo, materials.marbleTrim);
-  abacusCrown.position.y = plinthH + baseH + shaftH + capBellH + abacusH * 0.825;
+  const abacusCrown = new THREE.Mesh(assets.abacusCrownGeo, materials.gildedBronze);
+  abacusCrown.position.y = capStartY + capBellH + abacusH * 0.825;
   group.add(abacusCrown);
 
   return group;
@@ -252,7 +303,33 @@ export function createArchedWindowAssembly(
   const frameMesh = new THREE.Mesh(frameGeo, materials.marbleTrim);
   group.add(frameMesh);
 
-  // Warm glowing recessed alabaster glass pane
+  // Deep sculpted shadow jamb casing inside the marble arch for crisp AO architectural relief
+  const recessShape = new THREE.Shape();
+  recessShape.moveTo(-iw, 0.04);
+  recessShape.lineTo(iw, 0.04);
+  recessShape.lineTo(iw, rectH);
+  recessShape.absarc(0, rectH, radius, 0, Math.PI, false);
+  recessShape.lineTo(-iw, 0.04);
+
+  const recessInner = new THREE.Path();
+  const rw = Math.max(0.1, iw - 0.07);
+  recessInner.moveTo(-rw, 0.08);
+  recessInner.lineTo(rw, 0.08);
+  recessInner.lineTo(rw, rectH);
+  recessInner.absarc(0, rectH, Math.max(0.1, radius - 0.07), 0, Math.PI, false);
+  recessInner.lineTo(-rw, 0.08);
+  recessShape.holes.push(recessInner);
+
+  const recessGeo = new THREE.ExtrudeGeometry(recessShape, {
+    depth: depth * 0.78,
+    bevelEnabled: false,
+    curveSegments: 16,
+  });
+  recessGeo.translate(0, 0, -depth * 0.44);
+  disposables.push(recessGeo);
+  group.add(new THREE.Mesh(recessGeo, materials.marbleShadowRecess));
+
+  // Warm amber glowing recessed interior glass pane
   const glassShape = new THREE.Shape();
   glassShape.moveTo(-iw, 0.04);
   glassShape.lineTo(iw, 0.04);
@@ -263,21 +340,21 @@ export function createArchedWindowAssembly(
   const glassGeo = new THREE.ShapeGeometry(glassShape, 16);
   disposables.push(glassGeo);
   const glassMesh = new THREE.Mesh(glassGeo, materials.windowGlow);
-  glassMesh.position.z = -depth * 0.15;
+  glassMesh.position.z = -depth * 0.28;
   group.add(glassMesh);
 
-  // Projecting marble sill
-  const sillGeo = new THREE.BoxGeometry(width + frameThick * 2.8, 0.14, depth + 0.18);
+  // Projecting dark-veined marble sill with gilded trim underline
+  const sillGeo = new THREE.BoxGeometry(width + frameThick * 2.8, 0.14, depth + 0.2);
   disposables.push(sillGeo);
   const sill = new THREE.Mesh(sillGeo, materials.marbleVeinedDark);
-  sill.position.set(0, -0.05, 0.05);
+  sill.position.set(0, -0.05, 0.06);
   group.add(sill);
 
-  // Carved crown keystone
-  const keyGeo = new THREE.BoxGeometry(frameThick * 1.45, frameThick * 1.75, depth + 0.12);
+  // Carved gilded crown keystone
+  const keyGeo = new THREE.BoxGeometry(frameThick * 1.45, frameThick * 1.75, depth + 0.14);
   disposables.push(keyGeo);
-  const keystone = new THREE.Mesh(keyGeo, materials.marbleTrim);
-  keystone.position.set(0, rectH + radius + frameThick * 0.45, 0.04);
+  const keystone = new THREE.Mesh(keyGeo, materials.gildedBronze);
+  keystone.position.set(0, rectH + radius + frameThick * 0.45, 0.05);
   group.add(keystone);
 
   // Bronze transom & mullion tracery
@@ -329,7 +406,7 @@ export function createPedimentAssembly(
   });
   tympGeo.translate(0, 0, -(depth - 0.5) * 0.5);
   disposables.push(tympGeo);
-  const tympMesh = new THREE.Mesh(tympGeo, materials.marbleVeinedDark);
+  const tympMesh = new THREE.Mesh(tympGeo, materials.marbleFloralWall);
   group.add(tympMesh);
 
   // Outer stepped gable roof prism behind the front tympanum
@@ -358,21 +435,43 @@ export function createPedimentAssembly(
   baseCornice.position.set(0, 0.08, 0.06);
   group.add(baseCornice);
 
-  // Left and Right beveled raking cornices framing the tympanum
+  // Left and Right beveled raking cornices with metallic gold filigree edge & dark AO soffit
   const slopeLen = Math.hypot(halfW + 0.55, peakHeight + 0.28);
   const slopeAngle = Math.atan2(peakHeight + 0.28, halfW + 0.55);
-  const rakingGeo = new THREE.BoxGeometry(slopeLen, 0.3, depth + 0.65);
-  disposables.push(rakingGeo);
+  const rakingGeo = new THREE.BoxGeometry(slopeLen, 0.3, depth + 0.68);
+  const rakeGoldGeo = new THREE.BoxGeometry(slopeLen + 0.06, 0.08, depth + 0.74);
+  const rakeShadowGeo = new THREE.BoxGeometry(slopeLen - 0.15, 0.1, depth + 0.45);
+  disposables.push(rakingGeo, rakeGoldGeo, rakeShadowGeo);
 
   const leftRake = new THREE.Mesh(rakingGeo, materials.marbleTrim);
   leftRake.position.set(-(halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 + 0.08, 0.06);
   leftRake.rotation.z = slopeAngle;
   group.add(leftRake);
 
+  const leftGold = new THREE.Mesh(rakeGoldGeo, materials.gildedBronze);
+  leftGold.position.set(-(halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 + 0.24, 0.06);
+  leftGold.rotation.z = slopeAngle;
+  group.add(leftGold);
+
+  const leftShadow = new THREE.Mesh(rakeShadowGeo, materials.marbleShadowRecess);
+  leftShadow.position.set(-(halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 - 0.09, 0.06);
+  leftShadow.rotation.z = slopeAngle;
+  group.add(leftShadow);
+
   const rightRake = new THREE.Mesh(rakingGeo, materials.marbleTrim);
   rightRake.position.set((halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 + 0.08, 0.06);
   rightRake.rotation.z = -slopeAngle;
   group.add(rightRake);
+
+  const rightGold = new THREE.Mesh(rakeGoldGeo, materials.gildedBronze);
+  rightGold.position.set((halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 + 0.24, 0.06);
+  rightGold.rotation.z = -slopeAngle;
+  group.add(rightGold);
+
+  const rightShadow = new THREE.Mesh(rakeShadowGeo, materials.marbleShadowRecess);
+  rightShadow.position.set((halfW + 0.25) * 0.5, (peakHeight + 0.12) * 0.5 - 0.09, 0.06);
+  rightShadow.rotation.z = -slopeAngle;
+  group.add(rightShadow);
 
   // Central Tympanum Sculpted Archive Emblem (marble wreath ring + gilded sunburst)
   const emblemZ = depth * 0.5 - 0.16;
@@ -573,7 +672,7 @@ export function createRibbedDomeAssembly(
     const r = baseRadius + 0.32 - i * 0.14;
     const ringGeo = new THREE.CylinderGeometry(r - 0.05, r, 0.28, 36);
     disposables.push(ringGeo);
-    const ring = new THREE.Mesh(ringGeo, i === 1 ? materials.marbleVeinedDark : materials.marbleTrim);
+    const ring = new THREE.Mesh(ringGeo, i === 1 ? materials.gildedBronze : materials.marbleTrim);
     ring.position.y = 0.14 + i * 0.26;
     group.add(ring);
   }
@@ -600,24 +699,42 @@ export function createRibbedDomeAssembly(
   domeShell.material.side = THREE.DoubleSide;
   group.add(domeShell);
 
-  // 16 Sculpted external meridian ribs following the exact dome contour
+  // 16 Sculpted external meridian ribs with dual metallic gold filigree spines
   const ribPoints3D = profilePoints.map(
-    (p) => new THREE.Vector3(p.x + 0.05, p.y + 0.02, 0),
+    (p) => new THREE.Vector3(p.x + 0.055, p.y + 0.02, 0),
   );
   const ribCurve = new THREE.CatmullRomCurve3(ribPoints3D);
-  const ribGeo = new THREE.TubeGeometry(ribCurve, 24, 0.125, 8, false);
-  disposables.push(ribGeo);
+  const ribGeo = new THREE.TubeGeometry(ribCurve, 26, 0.13, 8, false);
+  const goldSpinePts = profilePoints.map(
+    (p) => new THREE.Vector3(p.x + 0.145, p.y + 0.04, 0),
+  );
+  const goldSpineGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(goldSpinePts), 26, 0.045, 6, false);
+  const goldBandGeo = new THREE.TorusGeometry(baseRadius * 0.74, 0.06, 8, 48);
+  goldBandGeo.rotateX(Math.PI / 2);
+  disposables.push(ribGeo, goldSpineGeo, goldBandGeo);
 
   const ribCount = 16;
   for (let i = 0; i < ribCount; i++) {
-    const rib = new THREE.Mesh(ribGeo, materials.marbleTrim);
-    rib.rotation.y = (i / ribCount) * Math.PI * 2;
+    const angle = (i / ribCount) * Math.PI * 2;
+    const rib = new THREE.Mesh(ribGeo, i % 2 === 0 ? materials.gildedBronze : materials.marbleTrim);
+    rib.rotation.y = angle;
     group.add(rib);
+
+    if (i % 2 === 1) {
+      const spine = new THREE.Mesh(goldSpineGeo, materials.gildedBronze);
+      spine.rotation.y = angle;
+      group.add(spine);
+    }
   }
+
+  // Mid-dome gilded equatorial filigree belt
+  const midGoldBelt = new THREE.Mesh(goldBandGeo, materials.gildedBronze);
+  midGoldBelt.position.y = springY + domeHeight * 0.58;
+  group.add(midGoldBelt);
 
   // Gilded bronze oculus compression ring at the top of the dome
   const topPoint = profilePoints[profilePoints.length - 1];
-  const oculusTrimGeo = new THREE.TorusGeometry(topPoint.x + 0.06, 0.11, 10, 32);
+  const oculusTrimGeo = new THREE.TorusGeometry(topPoint.x + 0.06, 0.12, 10, 32);
   oculusTrimGeo.rotateX(Math.PI / 2);
   disposables.push(oculusTrimGeo);
 
@@ -736,86 +853,6 @@ export function createBrazierPedestal(
   ember.scale.set(1, 0.55, 1);
   ember.position.y = 0.24 + 1.35 + 0.52;
   group.add(ember);
-
-  return group;
-}
-
-/**
- * Builds a composite multi-tier Mediterranean cypress tree in a marble planter
- * (never a single primitive). Pivoted cleanly at bottom-center (y = 0).
- */
-export function createSculptedCypress(
-  heightScale: number,
-  materials: SanctuaryMaterials,
-  disposables: THREE.BufferGeometry[],
-): THREE.Group {
-  const group = new THREE.Group();
-
-  // Molded marble planter box
-  const planterGeo = new THREE.BoxGeometry(1.5, 0.7, 1.5);
-  const rimGeo = new THREE.BoxGeometry(1.68, 0.14, 1.68);
-  const soilGeo = new THREE.BoxGeometry(1.3, 0.06, 1.3);
-  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 1.5, 10);
-  disposables.push(planterGeo, rimGeo, soilGeo, trunkGeo);
-
-  const planter = new THREE.Mesh(planterGeo, materials.marblePrimary);
-  planter.position.y = 0.35;
-  group.add(planter);
-
-  const rim = new THREE.Mesh(rimGeo, materials.marbleTrim);
-  rim.position.y = 0.74;
-  group.add(rim);
-
-  const soil = new THREE.Mesh(soilGeo, materials.cypressBark);
-  soil.position.y = 0.72;
-  group.add(soil);
-
-  const trunk = new THREE.Mesh(trunkGeo, materials.cypressBark);
-  trunk.position.y = 0.72 + 0.75;
-  group.add(trunk);
-
-  // Organic Mediterranean Italian cypress flame profile via sculpted LatheGeometry
-  const canopyHeight = 7.4 * heightScale;
-  const profileSteps = 18;
-  const profile: THREE.Vector2[] = [];
-  for (let i = 0; i <= profileSteps; i++) {
-    const t = i / profileSteps; // 0 = base of foliage, 1 = tapered tip
-    const baseRadius =
-      t < 0.08
-        ? (t / 0.08) * 0.78
-        : 0.82 * Math.sin(Math.pow(1 - t, 0.78) * Math.PI * 0.52);
-    // Gentle organic tuft undulation along the height
-    const tuftWave = 1 + Math.sin(t * Math.PI * 7) * 0.065 * (1 - t * 0.5);
-    const r = Math.max(0.02, baseRadius * tuftWave);
-    profile.push(new THREE.Vector2(r, t * canopyHeight));
-  }
-
-  const foliageGeo = new THREE.LatheGeometry(profile, 16);
-  // Subtle azimuthal organic sculpting so the silhouette reads natural, never lathe-sterile
-  const pos = foliageGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const angle = Math.atan2(z, x);
-    const mod = 1 + Math.sin(angle * 5 + y * 1.1) * 0.075;
-    pos.setX(i, x * mod);
-    pos.setZ(i, z * mod);
-  }
-  foliageGeo.computeVertexNormals();
-  disposables.push(foliageGeo);
-
-  const mainCrown = new THREE.Mesh(foliageGeo, materials.cypressFoliage);
-  mainCrown.position.y = 1.62;
-  group.add(mainCrown);
-
-  // Secondary slightly offset lower foliage cluster for botanical fullness
-  const lowerClusterGeo = new THREE.DodecahedronGeometry(0.68, 1);
-  disposables.push(lowerClusterGeo);
-  const lowerCluster = new THREE.Mesh(lowerClusterGeo, materials.cypressFoliage);
-  lowerCluster.scale.set(1.02, 1.35, 1.02);
-  lowerCluster.position.set(0.05, 2.35, -0.04);
-  group.add(lowerCluster);
 
   return group;
 }

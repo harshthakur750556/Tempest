@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   LIGHTING_PRESETS,
   getCameraPreset,
@@ -11,7 +15,6 @@ import {
   type LightingPresetId,
   type MarbleFinishId,
 } from '@/lib/architectureConfig';
-import { createSkyGradientTexture } from '@/lib/three/marbleTextures';
 import { createSanctuaryMaterials, type SanctuaryMaterials } from '@/lib/three/materials';
 import { buildSanctuaryRig, type SanctuaryRig } from '@/lib/three/buildSanctuaryScene';
 
@@ -51,7 +54,6 @@ interface SceneController {
   setMarbleFinish: (id: MarbleFinishId) => void;
   setExplodeTarget: (amount: number) => void;
   setDraftingLines: (visible: boolean) => void;
-  requestRender: () => void;
 }
 
 export default function SanctuaryCanvas({
@@ -103,7 +105,7 @@ export default function SanctuaryCanvas({
     const height = container.clientHeight || window.innerHeight;
 
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 0.75 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = LIGHTING_PRESETS[initialPropsRef.current.lightingPreset].exposure;
@@ -117,40 +119,44 @@ export default function SanctuaryCanvas({
     container.innerHTML = '';
     container.appendChild(canvas);
 
-    // Scene, camera & atmospheric fog
+    // Scene, camera & cosmic atmospheric fog
     const scene = new THREE.Scene();
     const initialLight = LIGHTING_PRESETS[initialPropsRef.current.lightingPreset];
     scene.fog = new THREE.Fog(initialLight.fogHex, initialLight.fogNear, initialLight.fogFar);
 
     const initialCam = getCameraPreset(initialPropsRef.current.cameraPreset);
-    const camera = new THREE.PerspectiveCamera(initialCam.fov, width / height, 0.25, 280);
+    const camera = new THREE.PerspectiveCamera(initialCam.fov, width / height, 0.3, 520);
     camera.position.set(initialCam.position.x, initialCam.position.y, initialCam.position.z);
 
-    // Mandatory Studio Environment Reflection via RoomEnvironment on all devices
+    // Studio Environment Reflection via RoomEnvironment scaled gently so metallic gold gleams
+    // richly without washing out white marble or sakura petals into bloom glare
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.28;
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    // Atmospheric Sky Dome
-    const skyGeo = new THREE.SphereGeometry(185, 24, 16);
-    let skyTexture = createSkyGradientTexture(
-      initialLight.skyTopHex,
-      initialLight.skyHorizonHex,
-      initialLight.fogHex,
-    );
-    const skyMat = new THREE.MeshBasicMaterial({
-      map: skyTexture,
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-    });
-    const skyDome = new THREE.Mesh(skyGeo, skyMat);
-    scene.add(skyDome);
+    // Tight linear-HDR UnrealBloomPass on GPU (threshold ~1.28, strength ~0.24, radius 0.28)
+    // so ONLY the black hole photon ring, lantern flames, Aurelian emblem & amber windows bloom
+    // — never white marble, sakura blossoms, wisteria, or courtyard paving!
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl) {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        initialLight.bloomStrength,
+        0.28,
+        initialLight.bloomThreshold,
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
 
-    // Balanced Warm/Cool Three-Point + Hemisphere + Interior Glow Lighting Rig
+    // Balanced Warm Key + Cool Fill + Cosmic Purple-and-Gold Rim Lighting Rig
     const sunLight = new THREE.DirectionalLight(initialLight.sunColorHex, initialLight.sunIntensity);
     sunLight.position.set(
       initialLight.sunPosition.x,
@@ -159,9 +165,9 @@ export default function SanctuaryCanvas({
     );
     sunLight.castShadow = !isSoftwareGl;
     sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 95;
-    const shadowBound = 28;
+    sunLight.shadow.camera.near = 6;
+    sunLight.shadow.camera.far = 115;
+    const shadowBound = 36;
     sunLight.shadow.camera.left = -shadowBound;
     sunLight.shadow.camera.right = shadowBound;
     sunLight.shadow.camera.top = shadowBound;
@@ -171,12 +177,21 @@ export default function SanctuaryCanvas({
     scene.add(sunLight);
 
     const fillLight = new THREE.DirectionalLight(initialLight.fillColorHex, initialLight.fillIntensity);
-    fillLight.position.set(-26, 18, -16);
+    fillLight.position.set(-28, 16, 18);
     scene.add(fillLight);
 
+    // Warm golden inner-photon-ring rim light shining from the black hole behind the dome
     const rimLight = new THREE.DirectionalLight(initialLight.rimColorHex, initialLight.rimIntensity);
-    rimLight.position.set(-14, 22, -32);
+    rimLight.position.set(8, 22, -46);
     scene.add(rimLight);
+
+    // Vibrant royal-purple cosmic accretion rim light grazing the white marble dome, sakura & basalt cliffs
+    const cosmicPurpleRimLight = new THREE.DirectionalLight(
+      initialLight.cosmicPurpleRimHex,
+      initialLight.cosmicPurpleRimIntensity,
+    );
+    cosmicPurpleRimLight.position.set(-18, 16, -48);
+    scene.add(cosmicPurpleRimLight);
 
     const hemiLight = new THREE.HemisphereLight(
       initialLight.hemiSkyHex,
@@ -185,7 +200,7 @@ export default function SanctuaryCanvas({
     );
     scene.add(hemiLight);
 
-    // Warm interior sanctuary illumination (highlights rotunda armillary & bronze portal)
+    // Warm interior sanctuary illumination (rotunda armillary & bronze portal)
     const interiorCoreLight = new THREE.PointLight(
       initialLight.interiorGlowHex,
       initialLight.interiorGlowIntensity,
@@ -204,7 +219,7 @@ export default function SanctuaryCanvas({
     porticoWarmLight.position.set(0, 6.2, 8.6);
     scene.add(porticoWarmLight);
 
-    // Build Procedural Materials & Hierarchical White Marble Sanctuary Model
+    // Build Procedural Materials & Overhauled Cosmic Floating Island Sanctuary
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
     const materials: SanctuaryMaterials = createSanctuaryMaterials(
       initialPropsRef.current.marbleFinish,
@@ -212,7 +227,14 @@ export default function SanctuaryCanvas({
     );
     materials.setWindowGlow(initialLight.interiorGlowHex, initialLight.windowEmissiveIntensity);
 
-    const sanctuary: SanctuaryRig = buildSanctuaryRig(materials);
+    const sanctuary: SanctuaryRig = buildSanctuaryRig(materials, isSoftwareGl);
+    sanctuary.setBlackHoleAtmosphere(
+      initialLight.blackHoleIntensity,
+      initialLight.starOpacity,
+      initialLight.skyTopHex,
+      initialLight.skyHorizonHex,
+      initialLight.sunColorHex,
+    );
     scene.add(sanctuary.root);
 
     // Apply initial explode & drafting lines states
@@ -221,15 +243,15 @@ export default function SanctuaryCanvas({
     sanctuary.setExplodeAmount(currentExplode);
     sanctuary.setDraftingLinesVisible(initialPropsRef.current.showDraftingLines);
 
-    // OrbitControls tuned for dignified architectural inspection
+    // OrbitControls tuned so users can orbit freely above AND tilt gently below the floating island rim
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(initialCam.target.x, initialCam.target.y, initialCam.target.z);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
     controls.enablePan = true;
     controls.minDistance = 8.5;
-    controls.maxDistance = 76;
-    controls.maxPolarAngle = Math.PI * 0.485; // Keep camera above the travertine plaza
+    controls.maxDistance = 122;
+    controls.maxPolarAngle = Math.PI * 0.64;
     controls.minPolarAngle = 0.12;
     controls.update();
 
@@ -238,15 +260,14 @@ export default function SanctuaryCanvas({
       renderer.compile(scene, camera);
     }
 
-    // Transition state
+    // Continuous Animation Loop State
     let isCameraGliding = false;
     let targetFov = initialCam.fov;
     let disposed = false;
     let frameId = 0;
-    let renderBusy = false;
-    let renderDirty = false;
     let renderSeq = 0;
     let lastTimestamp = performance.now();
+    let elapsedTime = 0;
 
     function afterDraw(cb: () => void) {
       if (disposed) return;
@@ -263,110 +284,91 @@ export default function SanctuaryCanvas({
           frameId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          // On-demand static scene: yield briefly after fence completes so UI stays responsive
-          frameId = window.setTimeout(cb, 16);
+          // Pause after software draw finishes so headless browser & UI remain responsive
+          frameId = window.setTimeout(cb, 160);
         }
       };
       frameId = window.setTimeout(poll, 5);
     }
 
-    function requestRender() {
+    function tick() {
       if (disposed) return;
-      if (renderBusy) {
-        renderDirty = true;
-        return;
-      }
-      renderBusy = true;
-      frameId = window.requestAnimationFrame((now) => {
-        if (disposed) return;
-        renderDirty = false;
+      const now = performance.now();
+      const rawDt = (now - lastTimestamp) / 1000;
+      const dt = Math.min(0.08, Math.max(0.001, rawDt));
+      lastTimestamp = now;
+      elapsedTime += isSoftwareGl ? Math.min(0.14, Math.max(0.03, rawDt)) : dt;
 
-        const dt = Math.min(0.08, Math.max(0.001, (now - lastTimestamp) / 1000));
-        lastTimestamp = now;
+      // Smooth camera preset glide (or crisp step on software WebGL)
+      if (isCameraGliding) {
+        if (isSoftwareGl) {
+          camera.position.copy(_targetCamPos);
+          controls.target.copy(_targetLookAt);
+          camera.fov = targetFov;
+          camera.updateProjectionMatrix();
+          isCameraGliding = false;
+        } else {
+          const lambda = 6.5;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, lambda, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetCamPos.y, lambda, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetCamPos.z, lambda, dt);
 
-        let needsFollowUp = false;
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetLookAt.x, lambda, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetLookAt.y, lambda, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetLookAt.z, lambda, dt);
 
-        // Smooth camera preset glide (or crisp step on software WebGL)
-        if (isCameraGliding) {
-          if (isSoftwareGl) {
+          if (Math.abs(camera.fov - targetFov) > 0.05) {
+            camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, lambda, dt);
+            camera.updateProjectionMatrix();
+          }
+
+          const posDist = camera.position.distanceTo(_targetCamPos);
+          const lookDist = controls.target.distanceTo(_targetLookAt);
+          if (posDist < 0.04 && lookDist < 0.03) {
             camera.position.copy(_targetCamPos);
             controls.target.copy(_targetLookAt);
             camera.fov = targetFov;
             camera.updateProjectionMatrix();
             isCameraGliding = false;
-          } else {
-            const lambda = 6.5;
-            camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, lambda, dt);
-            camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetCamPos.y, lambda, dt);
-            camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetCamPos.z, lambda, dt);
-
-            controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetLookAt.x, lambda, dt);
-            controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetLookAt.y, lambda, dt);
-            controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetLookAt.z, lambda, dt);
-
-            if (Math.abs(camera.fov - targetFov) > 0.05) {
-              camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, lambda, dt);
-              camera.updateProjectionMatrix();
-            }
-
-            const posDist = camera.position.distanceTo(_targetCamPos);
-            const lookDist = controls.target.distanceTo(_targetLookAt);
-            if (posDist < 0.04 && lookDist < 0.03) {
-              camera.position.copy(_targetCamPos);
-              controls.target.copy(_targetLookAt);
-              camera.fov = targetFov;
-              camera.updateProjectionMatrix();
-              isCameraGliding = false;
-            } else {
-              needsFollowUp = true;
-            }
           }
         }
+      }
 
-        // Smooth exploded-view separation damping
-        if (Math.abs(currentExplode - targetExplode) > 0.001) {
-          if (isSoftwareGl) {
-            currentExplode = targetExplode;
-          } else {
-            currentExplode = THREE.MathUtils.damp(currentExplode, targetExplode, 7.5, dt);
-            if (Math.abs(currentExplode - targetExplode) < 0.002) {
-              currentExplode = targetExplode;
-            } else {
-              needsFollowUp = true;
-            }
-          }
-          sanctuary.setExplodeAmount(currentExplode);
-          // Subtly rotate interior armillary sphere as the sanctuary opens up
-          sanctuary.armillaryRings.rotation.y = currentExplode * Math.PI * 0.75;
-        }
-
-        const didDamp = controls.update();
-        if (didDamp && !isSoftwareGl) {
-          needsFollowUp = true;
-        }
-
-        renderer.render(scene, camera);
-
-        const done = () => {
-          renderBusy = false;
-          if (!disposed) {
-            renderSeq += 1;
-            const host = container?.parentElement;
-            if (host) {
-              host.dataset.renderSeq = String(renderSeq);
-            }
-          }
-          if (renderDirty || needsFollowUp) {
-            requestRender();
-          }
-        };
-
+      // Smooth exploded-view separation damping
+      if (Math.abs(currentExplode - targetExplode) > 0.001) {
         if (isSoftwareGl) {
-          afterDraw(done);
+          currentExplode = targetExplode;
         } else {
-          done();
+          currentExplode = THREE.MathUtils.damp(currentExplode, targetExplode, 7.5, dt);
+          if (Math.abs(currentExplode - targetExplode) < 0.002) {
+            currentExplode = targetExplode;
+          }
         }
-      });
+        sanctuary.setExplodeAmount(currentExplode);
+      }
+
+      controls.update();
+
+      // Advance all continuous 3D animations (black hole plasma, water ripples, koi, wind, petals, waterfalls, lanterns)
+      sanctuary.update(elapsedTime, dt);
+
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+
+      renderSeq += 1;
+      const host = container?.parentElement;
+      if (host) {
+        host.dataset.renderSeq = String(renderSeq);
+      }
+
+      if (isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        frameId = window.requestAnimationFrame(tick);
+      }
     }
 
     // Cancel camera glide immediately when the user grabs the viewport
@@ -374,11 +376,7 @@ export default function SanctuaryCanvas({
       isCameraGliding = false;
       onUserOrbitRef.current?.();
     };
-    const handleControlsChange = () => {
-      requestRender();
-    };
     controls.addEventListener('start', handleControlsStart);
-    controls.addEventListener('change', handleControlsChange);
 
     // Resize observer for crisp viewport filling
     const handleResize = () => {
@@ -388,7 +386,18 @@ export default function SanctuaryCanvas({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      requestRender();
+      if (composer) {
+        composer.setSize(w, h);
+      }
+      if (bloomPass) {
+        bloomPass.resolution.set(w, h);
+      }
+      // Immediately repaint after resize so resizing never exposes a cleared buffer
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     };
     window.addEventListener('resize', handleResize);
 
@@ -399,12 +408,17 @@ export default function SanctuaryCanvas({
     };
     const handleContextRestored = () => {
       setWebglState('ready');
-      requestRender();
     };
     canvas.addEventListener('webglcontextlost', handleContextLost);
     canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
     // Wire imperative controller for React prop sync
+    const paintSoftwareNow = () => {
+      if (!isSoftwareGl || disposed) return;
+      controls.update();
+      renderer.render(scene, camera);
+    };
+
     controllerRef.current = {
       setCameraPreset: (id, immediate = false) => {
         const preset = getCameraPreset(id);
@@ -418,11 +432,10 @@ export default function SanctuaryCanvas({
           camera.fov = targetFov;
           camera.updateProjectionMatrix();
           isCameraGliding = false;
+          paintSoftwareNow();
         } else {
           isCameraGliding = true;
         }
-        lastTimestamp = performance.now();
-        requestRender();
       },
       setLightingPreset: (id) => {
         const preset = LIGHTING_PRESETS[id];
@@ -436,6 +449,9 @@ export default function SanctuaryCanvas({
         rimLight.color.set(preset.rimColorHex);
         rimLight.intensity = preset.rimIntensity;
 
+        cosmicPurpleRimLight.color.set(preset.cosmicPurpleRimHex);
+        cosmicPurpleRimLight.intensity = preset.cosmicPurpleRimIntensity;
+
         hemiLight.color.set(preset.hemiSkyHex);
         hemiLight.groundColor.set(preset.hemiGroundHex);
         hemiLight.intensity = preset.hemiIntensity;
@@ -446,6 +462,13 @@ export default function SanctuaryCanvas({
         porticoWarmLight.intensity = preset.interiorGlowIntensity * 0.55;
 
         materials.setWindowGlow(preset.interiorGlowHex, preset.windowEmissiveIntensity);
+        sanctuary.setBlackHoleAtmosphere(
+          preset.blackHoleIntensity,
+          preset.starOpacity,
+          preset.skyTopHex,
+          preset.skyHorizonHex,
+          preset.sunColorHex,
+        );
 
         if (scene.fog instanceof THREE.Fog) {
           scene.fog.color.set(preset.fogHex);
@@ -453,39 +476,37 @@ export default function SanctuaryCanvas({
           scene.fog.far = preset.fogFar;
         }
 
-        const nextSky = createSkyGradientTexture(
-          preset.skyTopHex,
-          preset.skyHorizonHex,
-          preset.fogHex,
-        );
-        skyMat.map = nextSky;
-        skyMat.needsUpdate = true;
-        skyTexture.dispose();
-        skyTexture = nextSky;
-
         renderer.toneMappingExposure = preset.exposure;
-        requestRender();
+        if (bloomPass) {
+          bloomPass.strength = preset.bloomStrength;
+          bloomPass.threshold = preset.bloomThreshold;
+        }
+        paintSoftwareNow();
       },
       setMarbleFinish: (id) => {
         materials.updateMarbleFinish(id);
-        requestRender();
+        paintSoftwareNow();
       },
       setExplodeTarget: (amount) => {
         targetExplode = Math.max(0, Math.min(1, amount));
-        lastTimestamp = performance.now();
-        requestRender();
+        if (isSoftwareGl) {
+          currentExplode = targetExplode;
+          sanctuary.setExplodeAmount(currentExplode);
+          paintSoftwareNow();
+        }
       },
       setDraftingLines: (visible) => {
         sanctuary.setDraftingLinesVisible(visible);
-        requestRender();
+        paintSoftwareNow();
       },
-      requestRender,
     };
+
+    // Render first frame before signalling ready so initial paint is never blank
+    tick();
 
     queueMicrotask(() => {
       if (!disposed) setWebglState('ready');
     });
-    requestRender();
 
     return () => {
       disposed = true;
@@ -493,15 +514,12 @@ export default function SanctuaryCanvas({
       window.clearTimeout(frameId);
       window.removeEventListener('resize', handleResize);
       controls.removeEventListener('start', handleControlsStart);
-      controls.removeEventListener('change', handleControlsChange);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       controls.dispose();
       sanctuary.dispose();
       materials.dispose();
-      skyGeo.dispose();
-      skyMat.dispose();
-      skyTexture.dispose();
+      composer?.dispose();
       envTarget.dispose();
       renderer.dispose();
       controllerRef.current = null;
@@ -548,17 +566,17 @@ export default function SanctuaryCanvas({
       <div
         ref={mountRef}
         className="w-full h-full cursor-grab active:cursor-grabbing"
-        aria-label="Interactive 3D white marble archive sanctuary viewport. Drag to orbit, scroll to zoom."
+        aria-label="Interactive 3D Aurelian Archive floating cosmic sanctuary viewport. Drag to orbit, scroll to zoom."
         role="img"
       />
 
       {webglState === 'fallback' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#e5e9ee] text-stone-800 px-6 text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b101d] text-stone-100 px-6 text-center">
           <h2 className="font-serif text-2xl font-medium tracking-tight">
             Aurelian Archive Sanctuary
           </h2>
-          <p className="mt-2 max-w-md text-sm text-stone-600">
-            WebGL rendering is currently unavailable in this browser context. Please enable hardware or software WebGL acceleration to inspect the 3D marble architecture.
+          <p className="mt-2 max-w-md text-sm text-stone-300">
+            WebGL rendering is currently unavailable in this browser context. Please enable hardware or software WebGL acceleration to inspect the 3D floating cosmic sanctuary.
           </p>
         </div>
       )}

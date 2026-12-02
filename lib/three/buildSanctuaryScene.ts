@@ -14,24 +14,49 @@ import {
   createInteriorArchiveCore,
   createPedimentAssembly,
   createRibbedDomeAssembly,
-  createSculptedCypress,
   createSharedColumnAssets,
   enableShadows,
 } from './geometryBuilders';
+import {
+  createCourtyardBalustradeSegment,
+  createImperialToriiGate,
+  createOrnateStoneLantern,
+} from './courtyardAndCosmos';
+import {
+  createFallingSakuraPetals,
+  createSakuraGrove,
+  createWisteriaGroveAndPergolas,
+} from './foliageAndTrees';
+import {
+  createFloatingCosmicIsland,
+  createReflectionPondsAndBridge,
+} from './pondsAndIsland';
+import { createCosmicBlackHoleAndSky } from './blackHoleCosmos';
 
 export interface SanctuaryRig {
   root: THREE.Group;
   armillaryRings: THREE.Group;
   setExplodeAmount: (amount: number) => void;
   setDraftingLinesVisible: (visible: boolean) => void;
+  setBlackHoleAtmosphere: (
+    intensity: number,
+    starOpacity: number,
+    skyTopHex: string,
+    skyHorizonHex: string,
+    sunHex: string,
+  ) => void;
+  update: (time: number, dt: number) => void;
   dispose: () => void;
 }
 
 /**
- * Assembles the complete Aurelian Archive White Marble Sanctuary into hierarchical
- * architectural layers ready for interactive camera exploration & exploded inspection.
+ * Assembles the complete overhauled Aurelian Archive Sanctuary atop a dramatic
+ * floating cosmic island suspended in deep space before a colossal animated black hole.
  */
-export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
+export function buildSanctuaryRig(
+  materials: SanctuaryMaterials,
+  isSoftwareGl: boolean,
+): SanctuaryRig {
   const root = new THREE.Group();
   const disposables: THREE.BufferGeometry[] = [];
   const draftingEdges: THREE.LineSegments[] = [];
@@ -41,7 +66,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     return g;
   };
 
-  // Helper to attach crisp architectural drafting edge contours to key masses
   const addDraftingContour = (mesh: THREE.Mesh, thresholdAngle = 24) => {
     const edgeGeo = registerGeometry(new THREE.EdgesGeometry(mesh.geometry, thresholdAngle));
     const lines = new THREE.LineSegments(edgeGeo, materials.draftingLine);
@@ -53,140 +77,184 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const podiumH = SANCTUARY_DIMS.stylobateHeight;
 
   // ============================================================================
-  // LAYER 0: EXPANSIVE LANDSCAPED GROUNDS, COURTYARD PLAZA & REFLECTING POOLS
+  // LAYER 0: FLOATING COSMIC ISLAND, MULTI-TIERED MARBLE COURTYARD & PONDS
   // ============================================================================
   const landscapeGroup = new THREE.Group();
   root.add(landscapeGroup);
 
-  // Far Mediterranean travertine-limestone terraced ground plane (blends into fog, never a void box)
-  const groundGeo = registerGeometry(new THREE.CircleGeometry(150, 48));
-  groundGeo.rotateX(-Math.PI / 2);
-  const groundMesh = new THREE.Mesh(groundGeo, materials.terraceHill);
-  groundMesh.position.y = -0.18;
-  groundMesh.receiveShadow = true;
-  landscapeGroup.add(groundMesh);
+  // 1. Dramatic Floating Cosmic Island Terrain (craggy basalt underside, grass, zen gardens,
+  //    hanging roots, detached floating rock shards, misty waterfalls — zero flat horizon plane!)
+  const floatingIsland = createFloatingCosmicIsland(materials, disposables);
+  landscapeGroup.add(floatingIsland.group);
 
-  // Sculpted distant low hillside terrace rings framing the horizon naturally
-  const hillConfigs = [
-    { x: -46, z: -42, rx: 32, ry: 5.5, rz: 24 },
-    { x: 48, z: -46, rx: 36, ry: 6.4, rz: 26 },
-    { x: 0, z: -58, rx: 44, ry: 4.8, rz: 20 },
-    { x: -58, z: 8, rx: 24, ry: 3.6, rz: 30 },
-    { x: 58, z: 10, rx: 24, ry: 3.8, rz: 30 },
-  ];
-  const hillGeo = registerGeometry(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5));
-  hillConfigs.forEach((hc) => {
-    const hill = new THREE.Mesh(hillGeo, materials.terraceHill);
-    hill.position.set(hc.x, -0.22, hc.z);
-    hill.scale.set(hc.rx, hc.ry, hc.rz);
-    hill.receiveShadow = true;
-    landscapeGroup.add(hill);
-  });
+  // 2. Multi-Tiered White Marble Sanctuary Terrace Paving with Geometric Brass/Gold Trim
+  // Main sanctuary terrace deck (sits behind the reflection lagoon, z = -22..14.4)
+  const terraceLowerGeo = registerGeometry(new THREE.BoxGeometry(39.4, 0.24, 34.4));
+  const terraceLower = new THREE.Mesh(terraceLowerGeo, materials.travertine);
+  terraceLower.position.set(0, 0.04, -3.0);
+  terraceLower.receiveShadow = true;
+  landscapeGroup.add(terraceLower);
 
-  // Main honed travertine ashlar sanctuary courtyard plaza (offset cleanly above ground)
-  const plazaGeo = registerGeometry(new THREE.CylinderGeometry(35, 36.4, 0.24, 48));
-  const plaza = new THREE.Mesh(plazaGeo, materials.travertine);
-  plaza.position.y = -0.06;
-  plaza.receiveShadow = true;
-  landscapeGroup.add(plaza);
+  const terraceUpperGeo = registerGeometry(new THREE.BoxGeometry(35.8, 0.14, 30.8));
+  const terraceUpper = new THREE.Mesh(terraceUpperGeo, materials.marblePrimary);
+  terraceUpper.position.set(0, 0.18, -2.6);
+  terraceUpper.receiveShadow = true;
+  landscapeGroup.add(terraceUpper);
 
-  // Outer carved marble plaza curb ring
-  const curbGeo = registerGeometry(new THREE.TorusGeometry(35.1, 0.22, 8, 64));
-  curbGeo.rotateX(Math.PI / 2);
-  const curb = new THREE.Mesh(curbGeo, materials.marblePrimary);
-  curb.position.y = 0.08;
-  landscapeGroup.add(curb);
+  // Inlaid geometric brass/gold trim border framing the sanctuary marble terrace
+  const terraceGoldFrontGeo = registerGeometry(new THREE.BoxGeometry(36.0, 0.04, 0.18));
+  const terraceGoldSideGeo = registerGeometry(new THREE.BoxGeometry(0.18, 0.04, 31.0));
+  for (const sz of [-1, 1]) {
+    const bar = new THREE.Mesh(terraceGoldFrontGeo, materials.gildedBronze);
+    bar.position.set(0, 0.245, -2.6 + sz * 15.2);
+    landscapeGroup.add(bar);
+  }
+  for (const sx of [-1, 1]) {
+    const bar = new THREE.Mesh(terraceGoldSideGeo, materials.gildedBronze);
+    bar.position.set(sx * 17.7, 0.245, -2.6);
+    landscapeGroup.add(bar);
+  }
 
-  // Ceremonial axial stone walkway leading to the front steps
-  const walkGeo = registerGeometry(new THREE.BoxGeometry(7.2, 0.08, 19.5));
-  const walk = new THREE.Mesh(walkGeo, materials.marblePrimary);
-  walk.position.set(0, 0.08, 20.5);
-  walk.receiveShadow = true;
-  landscapeGroup.add(walk);
+  // Torii Forecourt Marble Promenade Deck (front promontory south of the reflection pond, z = 25.4..41.5)
+  const forecourtGeo = registerGeometry(new THREE.BoxGeometry(26.0, 0.24, 15.6));
+  const forecourt = new THREE.Mesh(forecourtGeo, materials.travertine);
+  forecourt.position.set(0, 0.04, 33.4);
+  forecourt.receiveShadow = true;
+  landscapeGroup.add(forecourt);
 
-  // Soft contact shadow grounding beneath the entire sanctuary stylobate
-  const shadowPlaneGeo = registerGeometry(new THREE.PlaneGeometry(39, 34));
+  // Ceremonial Axial White Marble Approach Runner with Twin Metallic Gold Inlay Borders
+  const axialWalkGeo = registerGeometry(new THREE.BoxGeometry(6.8, 0.08, 17.2));
+  const axialWalk = new THREE.Mesh(axialWalkGeo, materials.marblePrimary);
+  axialWalk.position.set(0, 0.16, 33.2);
+  axialWalk.receiveShadow = true;
+  landscapeGroup.add(axialWalk);
+
+  const walkGoldEdgeGeo = registerGeometry(new THREE.BoxGeometry(0.16, 0.095, 17.2));
+  for (const side of [-1, 1]) {
+    const edge = new THREE.Mesh(walkGoldEdgeGeo, materials.gildedBronze);
+    edge.position.set(side * 3.25, 0.165, 33.2);
+    landscapeGroup.add(edge);
+  }
+
+  // Twin East & West Marble Garden Promenade Walks flanking the reflection lagoon (under Wisteria Pergolas)
+  const sideWalkGeo = registerGeometry(new THREE.BoxGeometry(5.8, 0.22, 16.0));
+  const sideWalkGoldGeo = registerGeometry(new THREE.BoxGeometry(0.12, 0.04, 15.6));
+  for (const side of [-1, 1]) {
+    const sWalk = new THREE.Mesh(sideWalkGeo, materials.travertine);
+    sWalk.position.set(side * 18.2, 0.04, 20.4);
+    sWalk.receiveShadow = true;
+    landscapeGroup.add(sWalk);
+
+    const sGold = new THREE.Mesh(sideWalkGoldGeo, materials.gildedBronze);
+    sGold.position.set(side * 15.5, 0.16, 20.4);
+    landscapeGroup.add(sGold);
+  }
+
+  // Carved Low Classical Marble Balustrades framing the Sanctuary Terrace Overlooks
+  for (const side of [-1, 1]) {
+    // Front overlooks facing the reflection lagoon on either side of the grand stairs
+    const frontBal = createCourtyardBalustradeSegment(8.4, materials, disposables);
+    frontBal.position.set(side * 11.4, 0.24, 12.6);
+    landscapeGroup.add(frontBal);
+
+    // Side terrace balustrades
+    const sideBal = createCourtyardBalustradeSegment(18.0, materials, disposables);
+    sideBal.position.set(side * 17.6, 0.24, 0.8);
+    sideBal.rotation.y = Math.PI / 2;
+    landscapeGroup.add(sideBal);
+
+    // Outer Torii forecourt balustrades
+    const foreBal = createCourtyardBalustradeSegment(7.2, materials, disposables);
+    foreBal.position.set(side * 9.0, 0.16, 39.8);
+    landscapeGroup.add(foreBal);
+  }
+
+  // Soft contact shadow grounding beneath the sanctuary stylobate
+  const shadowPlaneGeo = registerGeometry(new THREE.PlaneGeometry(36, 31));
   shadowPlaneGeo.rotateX(-Math.PI / 2);
   const shadowPlane = new THREE.Mesh(shadowPlaneGeo, materials.contactShadow);
-  shadowPlane.position.set(0, 0.075, 0.5);
+  shadowPlane.position.set(0, 0.26, 0.4);
   landscapeGroup.add(shadowPlane);
 
-  // Twin Symmetrical Marble-Rimmed Reflecting Pools flanking the ceremonial approach
-  const poolW = 7.4;
-  const poolL = 13.5;
-  const poolBasinGeo = registerGeometry(new THREE.BoxGeometry(poolW, 0.14, poolL));
-  const poolWaterGeo = registerGeometry(new THREE.PlaneGeometry(poolW - 0.55, poolL - 0.55));
-  poolWaterGeo.rotateX(-Math.PI / 2);
-  const curbLongGeo = registerGeometry(new THREE.BoxGeometry(0.36, 0.34, poolL + 0.36));
-  const curbShortGeo = registerGeometry(new THREE.BoxGeometry(poolW + 0.36, 0.34, 0.36));
+  // 3. Sculpted Recessed Animated Water Reflection Ponds + Arched Stone/Gold Footbridge
+  //    (river pebbles, mossy border stones, lily pads, lotus flowers & swimming koi fish!)
+  const reflectionPonds = createReflectionPondsAndBridge(materials, disposables);
+  landscapeGroup.add(reflectionPonds.group);
 
+  // ============================================================================
+  // IMPERIAL MYŌJIN TORII GATE, SIDE PORTALS & FLICKERING TŌRŌ STONE LANTERNS
+  // ============================================================================
+  const mainTorii = createImperialToriiGate(1.22, materials, disposables);
+  mainTorii.position.set(0, 0.18, SANCTUARY_DIMS.mainToriiZ);
+  landscapeGroup.add(mainTorii);
+
+  // Flanking East & West secondary imperial Torii portals framing the garden wings
   for (const side of [-1, 1]) {
-    const poolGroup = new THREE.Group();
-    poolGroup.position.set(side * 8.6, 0.06, 20.2);
-
-    const basin = new THREE.Mesh(poolBasinGeo, materials.marbleVeinedDark);
-    basin.position.y = 0.07;
-    poolGroup.add(basin);
-
-    const waterPlane = new THREE.Mesh(poolWaterGeo, materials.water);
-    waterPlane.position.y = 0.24;
-    poolGroup.add(waterPlane);
-
-    // Beveled marble coping walls enclosing each pool
-    const leftCurb = new THREE.Mesh(curbLongGeo, materials.marbleTrim);
-    leftCurb.position.set(-poolW * 0.5, 0.17, 0);
-    const rightCurb = new THREE.Mesh(curbLongGeo, materials.marbleTrim);
-    rightCurb.position.set(poolW * 0.5, 0.17, 0);
-    const frontCurb = new THREE.Mesh(curbShortGeo, materials.marbleTrim);
-    frontCurb.position.set(0, 0.17, poolL * 0.5);
-    const backCurb = new THREE.Mesh(curbShortGeo, materials.marbleTrim);
-    backCurb.position.set(0, 0.17, -poolL * 0.5);
-    poolGroup.add(leftCurb, rightCurb, frontCurb, backCurb);
-
-    addDraftingContour(leftCurb, 30);
-    addDraftingContour(rightCurb, 30);
-
-    landscapeGroup.add(poolGroup);
+    const sideTorii = createImperialToriiGate(0.72, materials, disposables);
+    sideTorii.position.set(side * 22.8, 0.08, 20.4);
+    sideTorii.rotation.y = side * -(Math.PI / 2);
+    landscapeGroup.add(sideTorii);
   }
 
-  // Sculpted Mediterranean Cypress Avenue framing the sanctuary architecture
-  const cypressCoords: Array<{ x: number; z: number; scale: number }> = [
-    { x: -16.2, z: 14.5, scale: 1.05 },
-    { x: 16.2, z: 14.5, scale: 1.05 },
-    { x: -16.2, z: 22.8, scale: 0.94 },
-    { x: 16.2, z: 22.8, scale: 0.94 },
-    { x: -20.5, z: 1.5, scale: 1.12 },
-    { x: 20.5, z: 1.5, scale: 1.12 },
-    { x: -19.2, z: -11.5, scale: 1.02 },
-    { x: 19.2, z: -11.5, scale: 1.02 },
-    { x: -11.5, z: -17.5, scale: 1.18 },
-    { x: 11.5, z: -17.5, scale: 1.18 },
+  // 6 Ornate Granite Tōrō Stone Lanterns (4 with warm flickering point lights flanking the bridge)
+  const lanternCoords: Array<{ x: number; y: number; z: number; lit: boolean }> = [
+    { x: -3.9, y: 0.18, z: 15.0, lit: true },
+    { x: 3.9, y: 0.18, z: 15.0, lit: true },
+    { x: -3.9, y: 0.18, z: 25.8, lit: true },
+    { x: 3.9, y: 0.18, z: 25.8, lit: true },
+    { x: -5.4, y: 0.18, z: 34.4, lit: false },
+    { x: 5.4, y: 0.18, z: 34.4, lit: false },
   ];
-  cypressCoords.forEach((c) => {
-    const tree = createSculptedCypress(c.scale, materials, disposables);
-    tree.position.set(c.x, 0.06, c.z);
-    landscapeGroup.add(tree);
+  const lanternLights: Array<{ light: THREE.PointLight; phase: number; baseIntensity: number }> = [];
+  lanternCoords.forEach((lc, idx) => {
+    const lantern = createOrnateStoneLantern(materials, disposables, lc.lit);
+    lantern.group.position.set(lc.x, lc.y, lc.z);
+    landscapeGroup.add(lantern.group);
+    if (lantern.pointLight) {
+      lanternLights.push({
+        light: lantern.pointLight,
+        phase: idx * 1.9 + 0.5,
+        baseIntensity: 2.4,
+      });
+    }
   });
 
-  // Low perimeter marble garden benches along the reflecting court
-  const benchTopGeo = registerGeometry(new THREE.BoxGeometry(2.6, 0.16, 0.72));
-  const benchLegGeo = registerGeometry(new THREE.BoxGeometry(0.24, 0.48, 0.62));
-  for (const side of [-1, 1]) {
-    for (const zPos of [16.5, 23.8]) {
-      const bench = new THREE.Group();
-      bench.position.set(side * 13.8, 0.06, zPos);
-      bench.rotation.y = side * (Math.PI / 2);
+  // ============================================================================
+  // REALISTIC MULTI-BRANCHING SAKURA GROVE, FALLING PETALS & WISTERIA PERGOLAS
+  // ============================================================================
+  const sakuraGrove = createSakuraGrove(
+    [
+      { x: -16.4, y: 0.04, z: 34.8, scale: 1.08, seed: 101 },
+      { x: 16.4, y: 0.04, z: 34.8, scale: 1.06, seed: 202 },
+      { x: -23.0, y: 0.04, z: 11.0, scale: 1.14, seed: 303 },
+      { x: 23.0, y: 0.04, z: 11.0, scale: 1.12, seed: 404 },
+      { x: -19.2, y: 0.04, z: -15.4, scale: 1.16, seed: 505 },
+      { x: 19.2, y: 0.04, z: -15.4, scale: 1.16, seed: 606 },
+    ],
+    materials,
+    disposables,
+  );
+  landscapeGroup.add(sakuraGrove);
 
-      const seat = new THREE.Mesh(benchTopGeo, materials.marbleTrim);
-      seat.position.y = 0.54;
-      const legL = new THREE.Mesh(benchLegGeo, materials.marblePrimary);
-      legL.position.set(-0.95, 0.24, 0);
-      const legR = new THREE.Mesh(benchLegGeo, materials.marblePrimary);
-      legR.position.set(0.95, 0.24, 0);
-      bench.add(seat, legL, legR);
-      landscapeGroup.add(bench);
-    }
-  }
+  const wisteriaGrove = createWisteriaGroveAndPergolas(
+    [
+      { x: -23.0, y: 0.04, z: -4.2, scale: 1.12, seed: 707 },
+      { x: 23.0, y: 0.04, z: -4.2, scale: 1.1, seed: 808 },
+      { x: -12.2, y: 0.04, z: -21.2, scale: 1.08, seed: 909 },
+      { x: 12.2, y: 0.04, z: -21.2, scale: 1.08, seed: 1010 },
+    ],
+    [
+      { x: -18.2, y: 0.14, z: 20.4, width: 4.2, length: 10.8, height: 4.1, rotationY: 0, seed: 1414 },
+      { x: 18.2, y: 0.14, z: 20.4, width: 4.2, length: 10.8, height: 4.1, rotationY: 0, seed: 1515 },
+    ],
+    materials,
+    disposables,
+  );
+  landscapeGroup.add(wisteriaGrove);
+
+  // Gently drifting falling sakura petals floating across the courtyard & ponds
+  const fallingPetals = createFallingSakuraPetals(220, materials, disposables);
+  landscapeGroup.add(fallingPetals.mesh);
 
   // ============================================================================
   // LAYER 1: MONUMENTAL STEPPED STYLOBATE, GRAND STAIRS & BRAZIERS
@@ -194,7 +262,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const plinthGroup = new THREE.Group();
   root.add(plinthGroup);
 
-  // 3-tier crepidoma base platform supporting the entire sanctuary
   const tierSpecs = [
     { w: SANCTUARY_DIMS.stylobateWidth + 2.2, d: SANCTUARY_DIMS.stylobateDepth + 2.2, h: 0.45, y: 0.225 },
     { w: SANCTUARY_DIMS.stylobateWidth + 1.1, d: SANCTUARY_DIMS.stylobateDepth + 1.1, h: 0.48, y: 0.45 + 0.24 },
@@ -208,41 +275,41 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     addDraftingContour(mesh, 30);
   });
 
-  // Grand ceremonial front steps (6 wide marble risers ascending to the portico deck)
+  // Grand ceremonial front steps (7 wide marble risers with dark AO riser contrast)
   const stepW = 14.2;
   const stepCount = SANCTUARY_DIMS.stepCount;
   const stepH = podiumH / stepCount;
   for (let i = 0; i < stepCount; i++) {
-    const depth = 3.2 - i * 0.45;
+    const depth = 3.5 - i * 0.46;
     const sGeo = registerGeometry(new THREE.BoxGeometry(stepW, stepH, depth));
-    const step = new THREE.Mesh(sGeo, i % 2 === 0 ? materials.marbleTrim : materials.marblePrimary);
+    const step = new THREE.Mesh(sGeo, i % 2 === 0 ? materials.marbleTrim : materials.marbleVeinedDark);
     step.position.set(0, stepH * (i + 0.5), 11.7 + depth * 0.5);
     plinthGroup.add(step);
   }
 
   // Flanking stair cheek walls (parotids) crowned with bronze sanctuary braziers
-  const cheekGeo = registerGeometry(new THREE.BoxGeometry(1.45, podiumH + 0.24, 3.6));
-  const cheekCapGeo = registerGeometry(new THREE.BoxGeometry(1.68, 0.16, 3.82));
+  const cheekGeo = registerGeometry(new THREE.BoxGeometry(1.45, podiumH + 0.24, 3.8));
+  const cheekCapGeo = registerGeometry(new THREE.BoxGeometry(1.68, 0.16, 4.02));
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(cheekGeo, materials.marblePrimary);
-    cheek.position.set(side * (stepW * 0.5 + 0.72), (podiumH + 0.24) * 0.5, 13.3);
+    cheek.position.set(side * (stepW * 0.5 + 0.72), (podiumH + 0.24) * 0.5, 13.4);
     plinthGroup.add(cheek);
     addDraftingContour(cheek, 30);
 
     const cap = new THREE.Mesh(cheekCapGeo, materials.marbleTrim);
-    cap.position.set(side * (stepW * 0.5 + 0.72), podiumH + 0.32, 13.3);
+    cap.position.set(side * (stepW * 0.5 + 0.72), podiumH + 0.32, 13.4);
     plinthGroup.add(cap);
 
     const brazier = createBrazierPedestal(materials, disposables);
-    brazier.position.set(side * (stepW * 0.5 + 0.72), podiumH + 0.4, 14.2);
+    brazier.position.set(side * (stepW * 0.5 + 0.72), podiumH + 0.4, 14.3);
     plinthGroup.add(brazier);
   }
 
-  // Twin entrance forecourt braziers flanking the reflecting pools
+  // Twin entrance forecourt braziers flanking the grand Imperial Torii gate
   for (const side of [-1, 1]) {
     const foreBrazier = createBrazierPedestal(materials, disposables);
-    foreBrazier.scale.setScalar(0.88);
-    foreBrazier.position.set(side * 4.2, 0.08, 27.6);
+    foreBrazier.scale.setScalar(0.84);
+    foreBrazier.position.set(side * 6.8, 0.18, 30.8);
     landscapeGroup.add(foreBrazier);
   }
 
@@ -255,7 +322,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const wallH = SANCTUARY_DIMS.rotundaWallHeight;
   const rotR = SANCTUARY_DIMS.rotundaRadius;
 
-  // Interior Archive Core (medallion floor, two-tier walnut bookshelves, central armillary)
   const { group: interiorCore, armillaryRings } = createInteriorArchiveCore(
     podiumH,
     rotR,
@@ -264,13 +330,10 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   );
   coreWallsGroup.add(interiorCore);
 
-  // Curved Outer Rotunda Sanctuary Shell (open arc on front where the monumental portal sits)
-  // Built as thick sculpted marble drum arc so interior is genuinely hollow and visible!
   const rotundaArcShape = new THREE.Shape();
   const outerR = rotR + 0.55;
   const innerR = rotR - 0.55;
-  // Gap in front (+Z is angle = PI/2 in XY->XZ mapping)
-  const gapHalf = 0.26; // radians leaving ~3.6m clear doorway opening
+  const gapHalf = 0.26;
   const startA = Math.PI * 0.5 + gapHalf;
   const endA = Math.PI * 2.5 - gapHalf;
   rotundaArcShape.absarc(0, 0, outerR, startA, endA, false);
@@ -284,7 +347,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
       curveSegments: 36,
     }),
   );
-  // Rotate so extrusion goes straight up (+Y) and gap faces +Z
   rotundaWallGeo.rotateX(-Math.PI / 2);
   rotundaWallGeo.rotateY(Math.PI);
   const rotundaWallMesh = new THREE.Mesh(rotundaWallGeo, materials.marblePrimary);
@@ -292,9 +354,27 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   coreWallsGroup.add(rotundaWallMesh);
   addDraftingContour(rotundaWallMesh, 32);
 
-  // Molded marble plinth base skirt and stringcourse band wrapping the rotunda
+  const rotundaFloralSkinGeo = registerGeometry(
+    new THREE.CylinderGeometry(
+      outerR + 0.025,
+      outerR + 0.025,
+      wallH - 0.85,
+      44,
+      1,
+      true,
+      gapHalf,
+      Math.PI * 2 - gapHalf * 2,
+    ),
+  );
+  const rotundaFloralSkin = new THREE.Mesh(rotundaFloralSkinGeo, materials.marbleFloralWall);
+  rotundaFloralSkin.position.y = podiumH + 0.48 + (wallH - 0.85) * 0.5;
+  coreWallsGroup.add(rotundaFloralSkin);
+
   const baseBandGeo = registerGeometry(new THREE.CylinderGeometry(outerR + 0.22, outerR + 0.34, 0.72, 40));
-  const midBandGeo = registerGeometry(new THREE.CylinderGeometry(outerR + 0.16, outerR + 0.16, 0.32, 40));
+  const midBandGeo = registerGeometry(new THREE.CylinderGeometry(outerR + 0.16, outerR + 0.16, 0.28, 40));
+  const goldTrimRingGeo = registerGeometry(new THREE.TorusGeometry(outerR + 0.19, 0.055, 8, 56));
+  goldTrimRingGeo.rotateX(Math.PI / 2);
+
   const baseBand = new THREE.Mesh(baseBandGeo, materials.marbleVeinedDark);
   baseBand.position.y = podiumH + 0.36;
   coreWallsGroup.add(baseBand);
@@ -303,25 +383,33 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   midBand.position.y = podiumH + wallH * 0.54;
   coreWallsGroup.add(midBand);
 
-  // Front Pronaos Vestibule Wall Framing the Monumental Bronze Sanctuary Doors
+  const midGoldTrim = new THREE.Mesh(goldTrimRingGeo, materials.gildedBronze);
+  midGoldTrim.position.y = podiumH + wallH * 0.54 + 0.16;
+  coreWallsGroup.add(midGoldTrim);
+
+  // Front Pronaos Vestibule Wall Framing Monumental Bronze Sanctuary Doors
   const vestibuleLeftGeo = registerGeometry(new THREE.BoxGeometry(2.55, wallH, 1.35));
   const vestibuleLintelGeo = registerGeometry(new THREE.BoxGeometry(8.8, 1.85, 1.35));
+  const pierGoldTrimGeo = registerGeometry(new THREE.BoxGeometry(2.64, 0.14, 1.44));
   for (const side of [-1, 1]) {
-    const pier = new THREE.Mesh(vestibuleLeftGeo, materials.marblePrimary);
+    const pier = new THREE.Mesh(vestibuleLeftGeo, materials.marbleFloralWall);
     pier.position.set(side * 3.12, podiumH + wallH * 0.5, 6.4);
     coreWallsGroup.add(pier);
     addDraftingContour(pier, 28);
+
+    const pGoldMid = new THREE.Mesh(pierGoldTrimGeo, materials.gildedBronze);
+    pGoldMid.position.set(side * 3.12, podiumH + wallH * 0.54, 6.4);
+    coreWallsGroup.add(pGoldMid);
   }
-  const vestibuleLintel = new THREE.Mesh(vestibuleLintelGeo, materials.marblePrimary);
+  const vestibuleLintel = new THREE.Mesh(vestibuleLintelGeo, materials.marbleFloralWall);
   vestibuleLintel.position.set(0, podiumH + wallH - 0.92, 6.4);
   coreWallsGroup.add(vestibuleLintel);
 
-  // Monumental Bronze Sanctuary Portal seated cleanly between the pronaos piers
   const bronzeDoors = createBronzeSanctuaryDoors(materials, disposables);
   bronzeDoors.position.set(0, podiumH, 6.95);
   coreWallsGroup.add(bronzeDoors);
 
-  // Engaged Pilasters & Tall Arched Clerestory Windows around the Rotunda Exterior
+  // Engaged Pilasters & Tall Recessed Glowing Arched Windows around the Rotunda Exterior
   const pilasterGeo = registerGeometry(new THREE.BoxGeometry(0.62, wallH - 0.6, 0.36));
   const pilasterCapGeo = registerGeometry(new THREE.BoxGeometry(0.84, 0.34, 0.5));
   const rotWindowAngles = [
@@ -334,7 +422,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     Math.PI * 1.15,
   ];
   rotWindowAngles.forEach((a) => {
-    const win = createArchedWindowAssembly(1.55, 3.6, 0.32, materials, disposables);
+    const win = createArchedWindowAssembly(1.55, 3.6, 0.34, materials, disposables);
     const wx = Math.sin(a) * (outerR + 0.04);
     const wz = Math.cos(a) * (outerR + 0.04);
     win.position.set(wx, podiumH + 2.35, wz);
@@ -344,7 +432,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
 
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    // Skip front doorway sector
     if (Math.cos(a) > 0.85) continue;
     const px = Math.sin(a) * (outerR + 0.08);
     const pz = Math.cos(a) * (outerR + 0.08);
@@ -354,25 +441,25 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     pil.rotation.y = a;
     coreWallsGroup.add(pil);
 
-    const pCap = new THREE.Mesh(pilasterCapGeo, materials.marbleTrim);
+    const pCap = new THREE.Mesh(pilasterCapGeo, materials.gildedBronze);
     pCap.position.set(px, podiumH + wallH - 0.35, pz);
     pCap.rotation.y = a;
     coreWallsGroup.add(pCap);
   }
 
-  // Symmetrical East & West Manuscript Archive Wings (rectangular classical pavilions)
+  // Symmetrical East & West Manuscript Archive Wings
   const wingW = 6.4;
   const wingH = SANCTUARY_DIMS.wingColumnHeight + 0.3;
   const wingD = 10.6;
   const wingBodyGeo = registerGeometry(new THREE.BoxGeometry(wingW, wingH, wingD));
   const wingBaseGeo = registerGeometry(new THREE.BoxGeometry(wingW + 0.36, 0.72, wingD + 0.36));
-  const wingStringGeo = registerGeometry(new THREE.BoxGeometry(wingW + 0.24, 0.24, wingD + 0.24));
+  const wingStringGeo = registerGeometry(new THREE.BoxGeometry(wingW + 0.24, 0.22, wingD + 0.24));
 
   for (const side of [-1, 1]) {
     const wingCenterX = side * 9.3;
     const wingCenterZ = -0.35;
 
-    const wingBody = new THREE.Mesh(wingBodyGeo, materials.marblePrimary);
+    const wingBody = new THREE.Mesh(wingBodyGeo, materials.marbleFloralWall);
     wingBody.position.set(wingCenterX, podiumH + wingH * 0.5, wingCenterZ);
     coreWallsGroup.add(wingBody);
     addDraftingContour(wingBody, 28);
@@ -381,26 +468,23 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     wingBase.position.set(wingCenterX, podiumH + 0.36, wingCenterZ);
     coreWallsGroup.add(wingBase);
 
-    const wingString = new THREE.Mesh(wingStringGeo, materials.marbleTrim);
+    const wingString = new THREE.Mesh(wingStringGeo, materials.gildedBronze);
     wingString.position.set(wingCenterX, podiumH + wingH * 0.55, wingCenterZ);
     coreWallsGroup.add(wingString);
 
-    // Front arched archive windows on each wing
     for (const dx of [-1.45, 1.45]) {
-      const fWin = createArchedWindowAssembly(1.42, 3.35, 0.28, materials, disposables);
+      const fWin = createArchedWindowAssembly(1.42, 3.35, 0.3, materials, disposables);
       fWin.position.set(wingCenterX + dx, podiumH + 1.55, wingCenterZ + wingD * 0.5 + 0.04);
       coreWallsGroup.add(fWin);
 
-      // Rear arched windows
-      const rWin = createArchedWindowAssembly(1.42, 3.35, 0.28, materials, disposables);
+      const rWin = createArchedWindowAssembly(1.42, 3.35, 0.3, materials, disposables);
       rWin.position.set(wingCenterX + dx, podiumH + 1.55, wingCenterZ - wingD * 0.5 - 0.04);
       rWin.rotation.y = Math.PI;
       coreWallsGroup.add(rWin);
     }
 
-    // Outer side flank arched windows (3 per wing)
     for (const dz of [-3.1, 0, 3.1]) {
-      const sWin = createArchedWindowAssembly(1.42, 3.35, 0.28, materials, disposables);
+      const sWin = createArchedWindowAssembly(1.42, 3.35, 0.3, materials, disposables);
       sWin.position.set(
         wingCenterX + side * (wingW * 0.5 + 0.04),
         podiumH + 1.55,
@@ -412,7 +496,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   }
 
   // ============================================================================
-  // LAYER 3: PERISTYLE FLUTED COLONNADE (26 SCULPTED COLUMNS)
+  // LAYER 3: PERISTYLE FLUTED CORINTHIAN COLONNADE (26 SCULPTED COLUMNS)
   // ============================================================================
   const colonnadeGroup = new THREE.Group();
   root.add(colonnadeGroup);
@@ -443,26 +527,30 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const porticoTopY = podiumH + SANCTUARY_DIMS.porticoColumnHeight;
   const wingTopY = podiumH + SANCTUARY_DIMS.wingColumnHeight;
 
-  // Portico Architrave + Bardiglio Veined Frieze + Projecting Cornice
   const portW = 14.3;
   const portD = 5.4;
   const portCenterZ = 8.6;
 
   const architraveGeo = registerGeometry(new THREE.BoxGeometry(portW, 0.52, portD));
+  const shadowRevealGeo = registerGeometry(new THREE.BoxGeometry(portW + 0.25, 0.09, portD + 0.25));
   const friezeGeo = registerGeometry(new THREE.BoxGeometry(portW - 0.16, 0.62, portD - 0.16));
-  const corniceGeo = registerGeometry(new THREE.BoxGeometry(portW + 0.68, 0.34, portD + 0.68));
+  const corniceGeo = registerGeometry(new THREE.BoxGeometry(portW + 0.72, 0.34, portD + 0.72));
 
   const architrave = new THREE.Mesh(architraveGeo, materials.marbleTrim);
   architrave.position.set(0, porticoTopY + 0.26, portCenterZ);
   entablatureGroup.add(architrave);
   addDraftingContour(architrave, 30);
 
-  // Sculpted coffered soffit beams under the portico ceiling
+  // Dark carved AO shadow reveal tucked under the projecting cornice
+  const corniceShadow = new THREE.Mesh(shadowRevealGeo, materials.marbleShadowRecess);
+  corniceShadow.position.set(0, porticoTopY + 1.12, portCenterZ);
+  entablatureGroup.add(corniceShadow);
+
   const cofferFrameGeo = registerGeometry(new THREE.BoxGeometry(1.75, 0.14, 1.55));
   const cofferRosetteGeo = registerGeometry(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 12));
   for (let cx = -4.8; cx <= 4.81; cx += 2.4) {
     for (const cz of [portCenterZ - 1.0, portCenterZ + 1.0]) {
-      const coffer = new THREE.Mesh(cofferFrameGeo, materials.marbleVeinedDark);
+      const coffer = new THREE.Mesh(cofferFrameGeo, materials.marbleShadowRecess);
       coffer.position.set(cx, porticoTopY - 0.02, cz);
       entablatureGroup.add(coffer);
 
@@ -472,57 +560,38 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     }
   }
 
-  const frieze = new THREE.Mesh(friezeGeo, materials.marbleVeinedDark);
+  const frieze = new THREE.Mesh(friezeGeo, materials.marbleFloralWall);
   frieze.position.set(0, porticoTopY + 0.52 + 0.31, portCenterZ);
   entablatureGroup.add(frieze);
+
+  const friezeGoldTrimGeo = registerGeometry(new THREE.BoxGeometry(portW + 0.06, 0.09, portD + 0.06));
+  const friezeGoldTrim = new THREE.Mesh(friezeGoldTrimGeo, materials.gildedBronze);
+  friezeGoldTrim.position.set(0, porticoTopY + 0.54, portCenterZ);
+  entablatureGroup.add(friezeGoldTrim);
 
   const cornice = new THREE.Mesh(corniceGeo, materials.marbleTrim);
   cornice.position.set(0, porticoTopY + 0.52 + 0.62 + 0.17, portCenterZ);
   entablatureGroup.add(cornice);
   addDraftingContour(cornice, 30);
 
-  // Instanced Classical Dentil Molding Blocks under the Portico & Wing Cornices
+  // Instanced Classical Dentil Molding Blocks
   const dentilGeo = registerGeometry(new THREE.BoxGeometry(0.16, 0.16, 0.2));
   const dentilPositions: Array<{ x: number; y: number; z: number; ry: number }> = [];
-
-  // Portico front dentils
   for (let x = -6.8; x <= 6.81; x += 0.34) {
-    dentilPositions.push({
-      x,
-      y: porticoTopY + 1.09,
-      z: portCenterZ + portD * 0.5 + 0.12,
-      ry: 0,
-    });
+    dentilPositions.push({ x, y: porticoTopY + 1.09, z: portCenterZ + portD * 0.5 + 0.14, ry: 0 });
   }
-  // Portico side dentils
   for (const side of [-1, 1]) {
     for (let z = portCenterZ - portD * 0.45; z <= portCenterZ + portD * 0.48; z += 0.34) {
-      dentilPositions.push({
-        x: side * (portW * 0.5 + 0.12),
-        y: porticoTopY + 1.09,
-        z,
-        ry: Math.PI / 2,
-      });
+      dentilPositions.push({ x: side * (portW * 0.5 + 0.14), y: porticoTopY + 1.09, z, ry: Math.PI / 2 });
     }
   }
-  // Wing front dentils
   for (const side of [-1, 1]) {
     for (let i = 0; i < 18; i++) {
-      const wx = side * (7.2 + i * 0.38);
-      dentilPositions.push({
-        x: wx,
-        y: wingTopY + 0.94,
-        z: 6.72,
-        ry: 0,
-      });
+      dentilPositions.push({ x: side * (7.2 + i * 0.38), y: wingTopY + 0.94, z: 6.72, ry: 0 });
     }
   }
 
-  const dentilInstanced = new THREE.InstancedMesh(
-    dentilGeo,
-    materials.marbleTrim,
-    dentilPositions.length,
-  );
+  const dentilInstanced = new THREE.InstancedMesh(dentilGeo, materials.marbleTrim, dentilPositions.length);
   const dDummy = new THREE.Object3D();
   dentilPositions.forEach((dp, i) => {
     dDummy.position.set(dp.x, dp.y, dp.z);
@@ -534,16 +603,16 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   dentilInstanced.computeBoundingSphere();
   entablatureGroup.add(dentilInstanced);
 
-  // Grand Triangular Classical Pediment crowning the front portico
   const pediment = createPedimentAssembly(portW + 0.35, 3.15, portD, materials, disposables);
   pediment.position.set(0, porticoTopY + 1.48, portCenterZ);
   entablatureGroup.add(pediment);
 
-  // Flanking East & West Wing Entablatures, Roof Parapets & Corner Balustrade Finials
+  // Flanking East & West Wing Entablatures & Finials
   const wingEntW = 8.4;
   const wingEntD = 12.8;
   const wingEntGeo = registerGeometry(new THREE.BoxGeometry(wingEntW, 0.95, wingEntD));
   const wingCorniceGeo = registerGeometry(new THREE.BoxGeometry(wingEntW + 0.58, 0.28, wingEntD + 0.58));
+  const wingGoldBeltGeo = registerGeometry(new THREE.BoxGeometry(wingEntW + 0.64, 0.08, wingEntD + 0.64));
   const wingAtticGeo = registerGeometry(new THREE.BoxGeometry(wingEntW - 0.45, 0.72, wingEntD - 0.45));
   const wingFinialGeo = registerGeometry(new THREE.ConeGeometry(0.28, 0.68, 8));
 
@@ -560,11 +629,14 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     wCornice.position.set(cx, wingTopY + 1.09, cz);
     entablatureGroup.add(wCornice);
 
+    const wGoldBelt = new THREE.Mesh(wingGoldBeltGeo, materials.gildedBronze);
+    wGoldBelt.position.set(cx, wingTopY + 1.24, cz);
+    entablatureGroup.add(wGoldBelt);
+
     const wAttic = new THREE.Mesh(wingAtticGeo, materials.marbleVeinedDark);
     wAttic.position.set(cx, wingTopY + 1.58, cz);
     entablatureGroup.add(wAttic);
 
-    // Sculpted bronze corner finials on each wing parapet
     for (const dx of [-wingEntW * 0.46, wingEntW * 0.46]) {
       for (const dz of [-wingEntD * 0.46, wingEntD * 0.46]) {
         const fin = new THREE.Mesh(wingFinialGeo, materials.gildedBronze);
@@ -574,13 +646,11 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     }
   }
 
-  // Rear Apse Entablature Deck
   const rearEntGeo = registerGeometry(new THREE.BoxGeometry(10.6, 0.95, 3.6));
   const rearEnt = new THREE.Mesh(rearEntGeo, materials.marblePrimary);
   rearEnt.position.set(0, wingTopY + 0.475, -8.5);
   entablatureGroup.add(rearEnt);
 
-  // Rotunda Upper Molded Cornice Ring capping the main cylinder wall
   const rotCorniceGeo = registerGeometry(
     new THREE.CylinderGeometry(outerR + 0.58, outerR + 0.16, 0.68, 44),
   );
@@ -589,7 +659,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   entablatureGroup.add(rotCornice);
 
   // ============================================================================
-  // LAYER 5: THOLOBATE DRUM WITH 16 COLONNETTE BUTTRESSES & OCULI WINDOWS
+  // LAYER 5: THOLOBATE DRUM WITH 16 COLONNETTES & RECESSED GLOWING WINDOWS
   // ============================================================================
   const drumGroup = new THREE.Group();
   root.add(drumGroup);
@@ -598,7 +668,6 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const drumR = SANCTUARY_DIMS.drumRadius;
   const drumH = SANCTUARY_DIMS.drumHeight;
 
-  // Hollow cylindrical drum ring (open inside so exploded view reveals vertical light shaft)
   const drumShape = new THREE.Shape();
   drumShape.absarc(0, 0, drumR, 0, Math.PI * 2, false);
   const drumHole = new THREE.Path();
@@ -618,24 +687,29 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   drumGroup.add(drumMesh);
   addDraftingContour(drumMesh, 32);
 
-  // Drum lower plinth & upper cornice rings
-  const drumPlinthGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.35, drumR + 0.48, 0.42, 40));
-  const drumCrownGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.52, drumR + 0.24, 0.46, 40));
-  const drumFriezeGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.14, drumR + 0.14, 0.36, 40));
+  const drumFloralSkinGeo = registerGeometry(
+    new THREE.CylinderGeometry(drumR + 0.02, drumR + 0.02, drumH - 0.5, 44, 1, true),
+  );
+  const drumFloralSkin = new THREE.Mesh(drumFloralSkinGeo, materials.marbleFloralWall);
+  drumFloralSkin.position.y = drumBaseY + drumH * 0.5;
+  drumGroup.add(drumFloralSkin);
 
-  const drumPlinth = new THREE.Mesh(drumPlinthGeo, materials.marbleTrim);
+  const drumPlinthGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.35, drumR + 0.48, 0.42, 40));
+  const drumCrownGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.54, drumR + 0.24, 0.46, 40));
+  const drumFriezeGeo = registerGeometry(new THREE.CylinderGeometry(drumR + 0.18, drumR + 0.18, 0.26, 40));
+
+  const drumPlinth = new THREE.Mesh(drumPlinthGeo, materials.marbleVeinedDark);
   drumPlinth.position.y = drumBaseY + 0.21;
   drumGroup.add(drumPlinth);
 
-  const drumFrieze = new THREE.Mesh(drumFriezeGeo, materials.marbleVeinedDark);
-  drumFrieze.position.y = drumBaseY + drumH - 0.42;
+  const drumFrieze = new THREE.Mesh(drumFriezeGeo, materials.gildedBronze);
+  drumFrieze.position.y = drumBaseY + drumH - 0.38;
   drumGroup.add(drumFrieze);
 
   const drumCrown = new THREE.Mesh(drumCrownGeo, materials.marbleTrim);
   drumCrown.position.y = drumBaseY + drumH + 0.08;
   drumGroup.add(drumCrown);
 
-  // 16 Engaged Drum Colonnettes + Alternating Luminous Arched Clerestory Windows
   const drumColGeo = registerGeometry(new THREE.CylinderGeometry(0.16, 0.19, drumH - 0.7, 12));
   const drumColCapGeo = registerGeometry(new THREE.BoxGeometry(0.44, 0.18, 0.44));
   const drumWindowCount = 16;
@@ -649,14 +723,13 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     col.position.set(cx, drumBaseY + drumH * 0.48, cz);
     drumGroup.add(col);
 
-    const cCap = new THREE.Mesh(drumColCapGeo, materials.marbleTrim);
+    const cCap = new THREE.Mesh(drumColCapGeo, materials.gildedBronze);
     cCap.position.set(cx, drumBaseY + drumH - 0.36, cz);
     cCap.rotation.y = a;
     drumGroup.add(cCap);
 
-    // Place a warm luminous arched window centered between each pair of drum colonnettes
     const winAngle = a + Math.PI / drumWindowCount;
-    const win = createArchedWindowAssembly(0.95, 1.75, 0.22, materials, disposables);
+    const win = createArchedWindowAssembly(0.95, 1.75, 0.24, materials, disposables);
     win.position.set(
       Math.sin(winAngle) * (drumR + 0.02),
       drumBaseY + 0.58,
@@ -667,7 +740,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   }
 
   // ============================================================================
-  // LAYER 6: RIBBED WHITE MARBLE DOME
+  // LAYER 6: RIBBED WHITE MARBLE DOME WITH METALLIC GOLD FILIGREE
   // ============================================================================
   const domeGroup = new THREE.Group();
   const domeBaseY = drumBaseY + drumH + 0.3;
@@ -683,7 +756,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   domeGroup.add(ribbedDome);
 
   // ============================================================================
-  // LAYER 7: CROWNING CUPOLA LANTERN & GILDED SPIRE
+  // LAYER 7: CROWNING CUPOLA LANTERN & GILDED SPIRE FINIAL
   // ============================================================================
   const lanternGroup = new THREE.Group();
   const lanternBaseY = domeBaseY + SANCTUARY_DIMS.domeHeight + 0.65;
@@ -693,6 +766,19 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   const lantern = createCupolaLantern(materials, disposables);
   lanternGroup.add(lantern);
 
+  // ============================================================================
+  // COLOSSAL ANIMATED GARGANTUA BLACK HOLE, VIOLET NEBULA DOME & STARFIELD
+  // ============================================================================
+  const cosmos = createCosmicBlackHoleAndSky(
+    SANCTUARY_DIMS.blackHolePosition,
+    SANCTUARY_DIMS.blackHoleEventHorizonRadius,
+    isSoftwareGl,
+    disposables,
+  );
+  root.add(cosmos.nebulaDome);
+  root.add(cosmos.starfield);
+  root.add(cosmos.group);
+
   // Enable clean shadow casting & receiving across architectural tiers
   enableShadows(plinthGroup, true, true);
   enableShadows(coreWallsGroup, true, true);
@@ -701,10 +787,7 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
   enableShadows(drumGroup, true, true);
   enableShadows(domeGroup, true, true);
   enableShadows(lanternGroup, true, true);
-  enableShadows(landscapeGroup, true, true);
-  // Ground & water shouldn't cast shadows onto themselves
-  groundMesh.castShadow = false;
-  plaza.castShadow = false;
+  enableShadows(mainTorii, true, true);
   shadowPlane.castShadow = false;
   shadowPlane.receiveShadow = false;
 
@@ -725,9 +808,53 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     });
   };
 
+  const setBlackHoleAtmosphere = (
+    intensity: number,
+    starOpacity: number,
+    skyTopHex: string,
+    skyHorizonHex: string,
+    sunHex: string,
+  ) => {
+    cosmos.setAtmosphere(intensity, starOpacity, skyTopHex, skyHorizonHex);
+    reflectionPonds.setAtmosphere(intensity, sunHex, skyHorizonHex);
+  };
+
+  const update = (time: number, dt: number) => {
+    // 1. Animate Gargantua black hole swirling plasma, twinkling stars & nebula drift
+    cosmos.setTime(time);
+
+    // 2. Animate vertex-shader breeze sway across sakura blossoms, leaves & wisteria racemes
+    materials.setWindTime(time);
+
+    // 3. Animate gently drifting falling sakura petals across the courtyard
+    fallingPetals.update(time, dt);
+
+    // 4. Animate water ripples, Fresnel cosmic reflections, and swimming koi fish
+    reflectionPonds.update(time);
+
+    // 5. Animate cascading misty waterfalls and bobbing detached floating basalt rock shards
+    floatingIsland.update(time);
+
+    // 6. Animate warm flickering granite tōrō stone lantern point lights
+    for (let i = 0; i < lanternLights.length; i++) {
+      const entry = lanternLights[i];
+      const flicker =
+        1.0 +
+        Math.sin(time * 7.2 + entry.phase) * 0.08 +
+        Math.sin(time * 13.7 + entry.phase * 1.6) * 0.05;
+      entry.light.intensity = entry.baseIntensity * flicker;
+    }
+
+    // 7. Gentle majestic rotation of the interior sanctuary celestial armillary
+    armillaryRings.rotation.y = time * 0.18;
+  };
+
   const dispose = () => {
     porticoColAssets.dispose();
     wingColAssets.dispose();
+    floatingIsland.dispose();
+    reflectionPonds.dispose();
+    cosmos.dispose();
     disposables.forEach((g) => g.dispose());
   };
 
@@ -736,6 +863,8 @@ export function buildSanctuaryRig(materials: SanctuaryMaterials): SanctuaryRig {
     armillaryRings,
     setExplodeAmount,
     setDraftingLinesVisible,
+    setBlackHoleAtmosphere,
+    update,
     dispose,
   };
 }

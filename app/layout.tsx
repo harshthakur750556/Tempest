@@ -28,7 +28,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className="m-0 p-0 overflow-hidden bg-[#d9dfe6] text-stone-900 antialiased selection:bg-stone-800 selection:text-stone-100"
+        className="m-0 p-0 overflow-hidden bg-[#0b101d] text-stone-100 antialiased selection:bg-stone-800 selection:text-stone-100"
       >
         {children}
       </body>
